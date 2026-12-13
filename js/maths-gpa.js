@@ -906,7 +906,7 @@
             b = R(1, a - 1);
           const seq = [s];
           for (let i = 1; i < 6; i++) seq.push(seq[i - 1] + (i % 2 ? a : -b));
-          return ML.qn(ML.fp('A1', t, s, a, b), `Quel nombre vient ensuite ? ${seq.join(', ')}, …`, seq[5] + a, `On fait +${a}, puis −${b}, puis +${a}… Ensuite : ${seq[5]} + ${a} = ${seq[5] + a}.`, 'Regarde les pas un par un : ils ne sont pas tous pareils.');
+          return ML.qn(ML.fp('A1', t, s, a, b), `Quel nombre vient ensuite ? ${seq.join(', ')}, …`, seq[5] - b, `On fait +${a}, puis −${b}, puis +${a}, puis −${b}… Le dernier pas était +${a}, donc ensuite on fait −${b} : ${seq[5]} − ${b} = ${seq[5] - b}.`, 'Regarde les pas un par un : ils ne sont pas tous pareils.');
         }
         if (t === 'code') {
           const W = pick(['CHAT', 'LUNE', 'BALLON', 'MATHS', 'ROBOT', 'JEU', 'VELO', 'SOLEIL', 'CODE', 'PIZZA', 'LIVRE', 'TIGRE']);
