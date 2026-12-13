@@ -1335,7 +1335,7 @@
 
   /* ===================== Maison ===================== */
   /* ===================== Hôtel des Étoiles (partie jeu, séparée des exercices) ===================== */
-  let H = { view: 'hall', visit: null, vcur: 0, tab: null, cat: 'tout', sel: -1, placing: null, heroPos: {}, hallPos: {}, sc: null };
+  let H = { zoom: true, view: 'hall', visit: null, vcur: 0, tab: null, cat: 'tout', sel: -1, placing: null, heroPos: {}, hallPos: {}, sc: null };
   const HP = () => {
     const h = A.house.norm(P().house);
     h.tops = h.tops || ['tshirt'];
@@ -1369,6 +1369,10 @@
     perso: '<rect x="8" y="2" width="8" height="8" fill="#f6d2b8"/><rect x="7" y="1" width="10" height="3" fill="#7a4e2d"/><rect x="10" y="5" width="1" height="2" fill="#2b1d16"/><rect x="13" y="5" width="1" height="2" fill="#2b1d16"/><rect x="6" y="11" width="12" height="7" fill="#5a8fd6"/><rect x="8" y="18" width="3" height="5" fill="#2f3b5c"/><rect x="13" y="18" width="3" height="5" fill="#2f3b5c"/>',
     stock: '<rect x="3" y="9" width="18" height="12" fill="#c99a6b"/><rect x="2" y="6" width="20" height="4" fill="#a8754f"/><rect x="10" y="11" width="4" height="3" fill="#ffd23f"/>',
     back: '<rect x="4" y="4" width="13" height="16" fill="#fff"/><rect x="4" y="4" width="2" height="16" fill="#5a8fd6"/><rect x="8" y="8" width="7" height="2" fill="#5a8fd6"/><rect x="8" y="12" width="5" height="2" fill="#5a8fd6"/><rect x="17" y="6" width="3" height="14" fill="#e0675a"/>',
+  };
+  const PXZ = {
+    in: '<svg viewBox="0 0 24 24" width="30" height="30" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="3" width="10" height="2" fill="#fff"/><rect x="2" y="5" width="2" height="10" fill="#fff"/><rect x="14" y="5" width="2" height="10" fill="#fff"/><rect x="4" y="15" width="10" height="2" fill="#fff"/><rect x="15" y="16" width="3" height="3" fill="#ffd23f"/><rect x="18" y="19" width="3" height="3" fill="#ffd23f"/><rect x="6" y="9" width="6" height="2" fill="#ffd23f"/><rect x="8" y="7" width="2" height="6" fill="#ffd23f"/></svg>',
+    out: '<svg viewBox="0 0 24 24" width="30" height="30" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="3" width="10" height="2" fill="#fff"/><rect x="2" y="5" width="2" height="10" fill="#fff"/><rect x="14" y="5" width="2" height="10" fill="#fff"/><rect x="4" y="15" width="10" height="2" fill="#fff"/><rect x="15" y="16" width="3" height="3" fill="#ffd23f"/><rect x="18" y="19" width="3" height="3" fill="#ffd23f"/><rect x="6" y="9" width="6" height="2" fill="#ffd23f"/></svg>',
   };
   const pxi = (k) => `<svg viewBox="0 0 24 24" width="30" height="30" shape-rendering="crispEdges" aria-hidden="true">${PXI[k]}</svg>`;
 
@@ -1443,7 +1447,7 @@
     const place = H.view === 'hall' ? 'Hall' : H.view === 'visit' ? 'Chez ' + S.profiles[H.visit].name : A.roomType(room.type).name;
     const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock']];
     app.innerHTML = `<main class="hotel ${H.tab ? 'open' : ''}">
-      <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace">${esc(place)}</span><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b></span></header>
+      <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace"></span><button class="hzoom" data-act="hzoom" aria-label="${H.zoom ? 'Voir toute la pièce' : 'Zoomer'}">${H.zoom ? PXZ.out : PXZ.in}</button><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b></span></header>
       <div class="hbody"><div class="hstage"><div id="room"></div>${ctx ? `<div class="hctx">${ctx}</div>` : ''}</div>
       ${H.tab ? `<section class="hsheet"><div class="hsh"><h2>${TABS[H.tab]}</h2><button class="hclose" data-act="htab" data-arg="${H.tab}" aria-label="Fermer">✕</button></div>${panelHtml(room)}</section>` : ''}</div>
       <nav class="hdock">${dock.map(([ic, lab, act, arg]) => `<button class="${(act === 'htab' && H.tab === arg) || (act === 'hgo' && H.view === 'hall' && !H.tab) ? 'on' : ''}" data-act="${act}" data-arg="${arg}">${pxi(ic)}<span>${lab}${ic === 'stock' && nStock ? ` <i>${nStock}</i>` : ''}</span></button>`).join('')}</nav>
@@ -1456,7 +1460,7 @@
   const scrHouse = () => scrHotel();
   const stageH = () => {
     const st = $('.hstage');
-    return st ? st.clientHeight - 6 : window.innerHeight * 0.6;
+    return st ? st.clientHeight - (H.zoom ? 0 : 6) : window.innerHeight * 0.6;
   };
 
   function mountRoom() {
@@ -1464,6 +1468,7 @@
       room = A.house.room(h),
       hero = heroOf(h);
     H.sc = A.px.mount($('#room'), A.px.roomDef(room, [hero]), {
+      zoom: () => H.zoom && !H.placing,
       selFn: () => H.sel,
       ghost: (e) => H.placing && H.placing.from === e.idx,
       maxH: stageH,
@@ -1544,6 +1549,7 @@
     const host = fresh({ fx: x1, fy: y1, dir: 0, perso: oh.perso, host: true });
     const me = fresh({ fx: x2, fy: y2, dir: 1, perso: HP().perso });
     const sc = (H.sc = A.px.mount($('#room'), A.px.roomDef(room, [me, host]), {
+      zoom: () => H.zoom,
       maxH: stageH,
       onHit: (hit) => {
         if (!hit) return;
@@ -1592,7 +1598,7 @@
       if (!sp.owner || !S.profiles[sp.owner]) continue;
       const e = A.avatar.sprite(persoOf(S.profiles[sp.owner]), 0, 0);
       const [x, y] = k.P(...sp.plate);
-      ctx.drawImage(e.cv, 5, 6, 20, 20, (Math.round(x) - 10 - sc.cx0) * sc.S, (Math.round(y) - 9 - sc.cy0) * sc.S, 20 * sc.S, 20 * sc.S);
+      ctx.drawImage(e.cv, 5, 6, 20, 20, (Math.round(x) - 10 - sc.ox) * sc.S, (Math.round(y) - 9 - sc.oy) * sc.S, 20 * sc.S, 20 * sc.S);
     }
   };
   function mountHall() {
@@ -1600,6 +1606,7 @@
       me = actors[0];
     const def = A.hotel.hallDef({ actors, owners: owners() });
     const sc = (H.sc = A.px.mount($('#room'), def, {
+      zoom: () => H.zoom,
       maxH: stageH,
       overlay: plates(def),
       onHit: (hit) => {
@@ -1656,6 +1663,10 @@
   ACT.hgo = (v) => {
     H.view = v;
     H.tab = null;
+    scrHotel();
+  };
+  ACT.hzoom = () => {
+    H.zoom = !H.zoom;
     scrHotel();
   };
   ACT.hdesel = () => {

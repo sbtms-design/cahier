@@ -233,21 +233,54 @@
       let S = Math.max(1, Math.floor(raw));
       if (raw - S >= 0.5) S += 0.5;
       if (opts.maxScale) S = Math.min(S, Math.round(opts.maxScale * dpr));
-      sc.S = S;
       sc.dpr = dpr;
-      cv.width = Math.round(W * S);
-      cv.height = Math.round(Hh * S);
-      cv.style.width = (W * S) / dpr + 'px';
-      cv.style.height = (Hh * S) / dpr + 'px';
-      host.style.width = (W * S) / dpr + 'px';
+      sc.zoomed = !!(opts.zoom && opts.zoom());
+      if (sc.zoomed && opts.maxH) {
+        // caméra : la scène remplit la zone et suit le personnage
+        const vw = avail,
+          vh = availH;
+        S = Math.max(S + 1, Math.floor((vh * dpr) / 290));
+        sc.vw = Math.floor((vw * dpr) / S);
+        sc.vh = Math.floor((vh * dpr) / S);
+        sc.S = S;
+        cv.width = sc.vw * S;
+        cv.height = sc.vh * S;
+        cv.style.width = (sc.vw * S) / dpr + 'px';
+        cv.style.height = (sc.vh * S) / dpr + 'px';
+        host.style.width = cv.style.width;
+      } else {
+        sc.S = S;
+        sc.ox = cx0;
+        sc.oy = cy0;
+        cv.width = Math.round(W * S);
+        cv.height = Math.round(Hh * S);
+        cv.style.width = (W * S) / dpr + 'px';
+        cv.style.height = (Hh * S) / dpr + 'px';
+        host.style.width = (W * S) / dpr + 'px';
+      }
       sc.dirty = true;
+    }
+    // position de la caméra (coin haut gauche, repère des dessins)
+    function camera() {
+      if (!sc.zoomed) return;
+      const a = sc.actors[0];
+      let fx = cx0 + W / 2,
+        fy = cy0 + Hh / 2;
+      if (a) {
+        const p = k.P(a.fx + 0.5, a.fy + 0.5);
+        fx = p[0];
+        fy = p[1] - 30;
+      }
+      const clamp = (v, lo, span, view) => (span <= view ? lo - (view - span) / 2 : Math.max(lo, Math.min(lo + span - view, v)));
+      sc.ox = Math.round(clamp(fx - sc.vw / 2, cx0, W, sc.vw));
+      sc.oy = Math.round(clamp(fy - sc.vh / 2, cy0, Hh, sc.vh));
     }
     sc.fit = fit;
     // coordonnées : repère house.P -> pixels CSS
-    sc.toCss = (px, py) => [((px - cx0) * sc.S) / sc.dpr, ((py - cy0) * sc.S) / sc.dpr];
+    sc.toCss = (px, py) => [((px - sc.ox) * sc.S) / sc.dpr, ((py - sc.oy) * sc.S) / sc.dpr];
     sc.fromEvent = (e) => {
       const r = cv.getBoundingClientRect();
-      return [((e.clientX - r.left) * sc.dpr) / sc.S + cx0, ((e.clientY - r.top) * sc.dpr) / sc.S + cy0];
+      return [((e.clientX - r.left) * sc.dpr) / sc.S + sc.ox, ((e.clientY - r.top) * sc.dpr) / sc.S + sc.oy];
     };
     sc.tileAt = (px, py) => {
       const u = (px - k.OX) / TWH,
@@ -276,11 +309,12 @@
 
     function blit(e, ox, oy) {
       if (!e) return false;
-      ctx.drawImage(e.cv, (e.x0 - e.pad - cx0 + ox) * sc.S, (e.y0 - e.pad - cy0 + oy) * sc.S, e.cv.width * sc.S, e.cv.height * sc.S);
+      ctx.drawImage(e.cv, (e.x0 - e.pad - sc.ox + ox) * sc.S, (e.y0 - e.pad - sc.oy + oy) * sc.S, e.cv.width * sc.S, e.cv.height * sc.S);
       return true;
     }
     function draw() {
       sc.dirty = false;
+      camera();
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, cv.width, cv.height);
       blit(bgSprite(), 0, 0);
@@ -323,7 +357,7 @@
       ctx.beginPath();
       const P = k.P;
       const c = [P(e.x, e.y), P(e.x + e.w, e.y), P(e.x + e.w, e.y + e.d), P(e.x, e.y + e.d)];
-      c.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo']((px - cx0) * sc.S, (py - cy0) * sc.S));
+      c.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo']((px - sc.ox) * sc.S, (py - sc.oy) * sc.S));
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
