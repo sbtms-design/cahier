@@ -75,44 +75,56 @@
   };
 
   /* ===================== Lexique ===================== */
-  // nom : s = singulier, p = pluriel, g = genre, c = catégorie
-  const N = (s, gg, c, p) => ({ s, p: p || s + 's', g: gg, c });
+  // nom : s = singulier, p = pluriel, g = genre, c = catégorie, a = adjectifs qui vont bien avec ce nom
+  const N = (s, gg, c, p, a) => ({ s, p: p || s + 's', g: gg, c, a: a ? a.split(' ') : null });
+  const PERS_ADJ = 'petit grand gentil sage curieux courageux nouveau joyeux prudent malin';
   const NOUNS = [
     // personnes
-    N('garçon', 'm', 'pers'), N('fille', 'f', 'pers'), N('enfant', 'm', 'pers'), N('voisin', 'm', 'pers'), N('voisine', 'f', 'pers'), N('cousin', 'm', 'pers'), N('cousine', 'f', 'pers'),
-    N('élève', 'm', 'pers'), N('ami', 'm', 'pers'), N('amie', 'f', 'pers'), N('sœur', 'f', 'pers'), N('frère', 'm', 'pers'), N('pompier', 'm', 'pers'), N('boulanger', 'm', 'pers'), N('maîtresse', 'f', 'pers'),
+    N('garçon', 'm', 'pers', 0, PERS_ADJ), N('fille', 'f', 'pers', 0, PERS_ADJ), N('enfant', 'm', 'pers', 0, PERS_ADJ), N('voisin', 'm', 'pers', 0, PERS_ADJ), N('voisine', 'f', 'pers', 0, PERS_ADJ),
+    N('cousin', 'm', 'pers', 0, PERS_ADJ), N('cousine', 'f', 'pers', 0, PERS_ADJ), N('élève', 'm', 'pers', 0, PERS_ADJ), N('ami', 'm', 'pers', 0, PERS_ADJ), N('amie', 'f', 'pers', 0, PERS_ADJ),
+    N('sœur', 'f', 'pers', 0, PERS_ADJ), N('frère', 'm', 'pers', 0, PERS_ADJ), N('maîtresse', 'f', 'pers', 0, 'gentil nouveau joyeux'),
     // animaux
-    N('chat', 'm', 'anim'), N('chien', 'm', 'anim'), N('cheval', 'm', 'anim', 'chevaux'), N('oiseau', 'm', 'anim', 'oiseaux'), N('lapin', 'm', 'anim'), N('souris', 'f', 'anim', 'souris'), N('poule', 'f', 'anim'),
-    N('vache', 'f', 'anim'), N('renard', 'm', 'anim'), N('tortue', 'f', 'anim'), N('écureuil', 'm', 'anim'), N('hibou', 'm', 'anim', 'hiboux'), N('loup', 'm', 'anim'), N('chèvre', 'f', 'anim'), N('hamster', 'm', 'anim'),
+    N('chat', 'm', 'anim', 0, 'petit gros noir blanc curieux joli malin'), N('chien', 'm', 'anim', 0, 'petit gros noir blanc gentil joyeux fidèle'), N('cheval', 'm', 'anim', 'chevaux', 'grand beau blanc noir rapide'),
+    N('oiseau', 'm', 'anim', 'oiseaux', 'petit joli bleu jaune'), N('lapin', 'm', 'anim', 0, 'petit blanc gris rapide'), N('souris', 'f', 'anim', 'souris', 'petit gris curieux rapide'),
+    N('poule', 'f', 'anim', 0, 'gros blanc noir'), N('vache', 'f', 'anim', 0, 'gros noir blanc'), N('renard', 'm', 'anim', 0, 'malin roux rapide'), N('tortue', 'f', 'anim', 0, 'petit vert prudent'),
+    N('écureuil', 'm', 'anim', 0, 'petit roux curieux rapide'), N('hibou', 'm', 'anim', 'hiboux', 'grand gris'), N('loup', 'm', 'anim', 0, 'grand gris noir'), N('chèvre', 'f', 'anim', 0, 'petit blanc curieux'),
+    N('hamster', 'm', 'anim', 0, 'petit gros curieux'), N('canard', 'm', 'anim', 0, 'petit jaune blanc'), N('poisson', 'm', 'anim', 0, 'petit rouge jaune bleu'),
     // objets
-    N('livre', 'm', 'obj'), N('cahier', 'm', 'obj'), N('ballon', 'm', 'obj'), N('vélo', 'm', 'obj'), N('cartable', 'm', 'obj'), N('crayon', 'm', 'obj'), N('jeu', 'm', 'obj', 'jeux'), N('bateau', 'm', 'obj', 'bateaux'),
-    N('lettre', 'f', 'obj'), N('image', 'f', 'obj'), N('photo', 'f', 'obj'), N('clé', 'f', 'obj'), N('boîte', 'f', 'obj'), N('chaussure', 'f', 'obj'), N('cadeau', 'm', 'obj', 'cadeaux'), N('journal', 'm', 'obj', 'journaux'),
-    N('carte', 'f', 'obj'), N('valise', 'f', 'obj'), N('trousse', 'f', 'obj'), N('robe', 'f', 'obj'), N('drapeau', 'm', 'obj', 'drapeaux'), N('caillou', 'm', 'obj', 'cailloux'),
-    // nourriture (d = plat que l'on peut « faire »)
-    N('pomme', 'f', 'food'), N('gâteau', 'm', 'food', 'gâteaux'), N('soupe', 'f', 'food'), N('tarte', 'f', 'food'), N('carotte', 'f', 'food'), N('bonbon', 'm', 'food'), N('fraise', 'f', 'food'),
-    N('salade', 'f', 'food'), N('fromage', 'm', 'food'), N('orange', 'f', 'food'), N('cerise', 'f', 'food'), N('crêpe', 'f', 'food'), N('noix', 'f', 'food', 'noix'),
+    N('livre', 'm', 'obj', 0, 'nouveau gros petit beau'), N('cahier', 'm', 'obj', 0, 'nouveau bleu rouge petit'), N('ballon', 'm', 'obj', 0, 'rouge bleu gros nouveau'), N('vélo', 'm', 'obj', 0, 'nouveau rouge bleu beau'),
+    N('cartable', 'm', 'obj', 0, 'lourd nouveau bleu gros'), N('crayon', 'm', 'obj', 0, 'rouge bleu vert petit nouveau'), N('jeu', 'm', 'obj', 'jeux', 'nouveau'), N('bateau', 'm', 'obj', 'bateaux', 'petit beau blanc'),
+    N('lettre', 'f', 'obj', 0, 'long petit joli'), N('image', 'f', 'obj', 0, 'joli beau'), N('photo', 'f', 'obj', 0, 'joli beau'), N('clé', 'f', 'obj', 0, 'petit gros'), N('boîte', 'f', 'obj', 0, 'petit gros lourd rouge'),
+    N('chaussure', 'f', 'obj', 0, 'nouveau rouge bleu petit'), N('cadeau', 'm', 'obj', 'cadeaux', 'gros beau petit'), N('journal', 'm', 'obj', 'journaux', ''), N('carte', 'f', 'obj', 0, 'joli beau grand'),
+    N('valise', 'f', 'obj', 0, 'lourd gros rouge bleu'), N('trousse', 'f', 'obj', 0, 'nouveau bleu rouge'), N('robe', 'f', 'obj', 0, 'joli beau rouge bleu nouveau'), N('drapeau', 'm', 'obj', 'drapeaux', 'bleu rouge grand'),
+    N('caillou', 'm', 'obj', 'cailloux', 'petit gros lourd blanc'), N('sac', 'm', 'obj', 0, 'lourd gros rouge nouveau'), N('fleur', 'f', 'obj', 0, 'joli rouge jaune beau'), N('dessin', 'm', 'obj', 0, 'joli beau grand'),
+    N('voiture', 'f', 'obj', 0, 'rouge bleu nouveau petit'), N('feuille', 'f', 'obj', 0, 'jaune rouge vert sec'),
+    // nourriture
+    N('pomme', 'f', 'food', 0, 'rouge vert gros petit'), N('gâteau', 'm', 'food', 'gâteaux', 'gros délicieux sucré petit'), N('soupe', 'f', 'food', 0, 'chaud délicieux'), N('tarte', 'f', 'food', 0, 'délicieux gros sucré'),
+    N('carotte', 'f', 'food', 0, 'gros petit'), N('bonbon', 'm', 'food', 0, 'sucré rouge petit'), N('fraise', 'f', 'food', 0, 'rouge sucré gros'), N('salade', 'f', 'food', 0, 'vert frais'),
+    N('fromage', 'm', 'food', 0, 'gros délicieux'), N('orange', 'f', 'food', 0, 'gros sucré'), N('cerise', 'f', 'food', 0, 'rouge sucré'), N('crêpe', 'f', 'food', 0, 'chaud sucré délicieux'), N('noix', 'f', 'food', 'noix', 'gros petit'),
   ];
+  const nounByS = (s) => NOUNS.find((n) => n.s === s);
   const DISH = new Set(['gâteau', 'soupe', 'tarte', 'salade', 'crêpe']);
   const nounsOf = (cls) => NOUNS.filter((n) => (Array.isArray(cls) ? cls : [cls]).includes(n.c));
-  // adjectif : formes [ms, fs, mp, fp], pre = placé avant le nom, c = catégories possibles, at = utilisable comme attribut
+  // adjectif : formes [ms, fs, mp, fp], pre = placé avant le nom, at = utilisable comme attribut d'une personne ou d'un animal
   const ADJ = (f, pre, c, at) => {
     const [ms, fs, mp, fp] = f.split(' ');
     return { ms, fs: fs || ms + 'e', mp: mp || ms + 's', fp: fp || (fs || ms + 'e') + 's', pre, c, at };
   };
   const ADJS = [
-    ADJ('petit', true, ['pers', 'anim', 'obj', 'food']), ADJ('grand', true, ['pers', 'anim', 'obj']), ADJ('gros grosse gros grosses', true, ['anim', 'obj', 'food']),
-    ADJ('joli', true, ['anim', 'obj']), ADJ('beau belle beaux belles', true, ['anim', 'obj', 'pers']), ADJ('nouveau nouvelle nouveaux nouvelles', true, ['obj', 'pers']),
-    ADJ('noir', false, ['anim', 'obj']), ADJ('blanc blanche blancs blanches', false, ['anim', 'obj']), ADJ('bleu', false, ['obj']), ADJ('rouge rouge', false, ['obj', 'food']),
-    ADJ('vert', false, ['obj', 'food']), ADJ('gentil gentille', false, ['pers', 'anim'], true), ADJ('curieux curieuse curieux curieuses', false, ['pers', 'anim'], true),
-    ADJ('courageux courageuse courageux courageuses', false, ['pers', 'anim'], true), ADJ('sage sage', false, ['pers', 'anim'], true), ADJ('délicieux délicieuse délicieux délicieuses', false, ['food']),
-    ADJ('sucré', false, ['food']), ADJ('lourd', false, ['obj']), ADJ('léger légère légers légères', false, ['obj']), ADJ('fatigué', false, ['pers', 'anim'], true),
-    ADJ('content', false, ['pers', 'anim'], true), ADJ('heureux heureuse heureux heureuses', false, ['pers', 'anim'], true), ADJ('joyeux joyeuse joyeux joyeuses', false, ['pers', 'anim'], true),
-    ADJ('prudent', false, ['pers', 'anim'], true), ADJ('rapide rapide', false, ['anim'], true), ADJ('malin maligne', false, ['pers', 'anim'], true),
+    ADJ('petit', true), ADJ('grand', true), ADJ('gros grosse gros grosses', true), ADJ('joli', true), ADJ('beau belle beaux belles', true), ADJ('nouveau nouvelle nouveaux nouvelles', true),
+    ADJ('noir'), ADJ('blanc blanche blancs blanches'), ADJ('bleu'), ADJ('rouge rouge'), ADJ('vert'), ADJ('jaune jaune'), ADJ('gris grise gris grises'), ADJ('roux rousse roux rousses'),
+    ADJ('gentil gentille', false, 0, true), ADJ('curieux curieuse curieux curieuses', false, 0, true), ADJ('courageux courageuse courageux courageuses', false, 0, true), ADJ('sage sage', false, 0, true),
+    ADJ('délicieux délicieuse délicieux délicieuses'), ADJ('sucré'), ADJ('chaud'), ADJ('frais fraîche frais fraîches'), ADJ('sec sèche secs sèches'), ADJ('lourd'), ADJ('long longue'), ADJ('fidèle fidèle'),
+    ADJ('fatigué', false, 0, true), ADJ('content', false, 0, true), ADJ('heureux heureuse heureux heureuses', false, 0, true), ADJ('joyeux joyeuse joyeux joyeuses', false, 0, true),
+    ADJ('prudent', false, 0, true), ADJ('rapide rapide'), ADJ('malin maligne', false, 0, true),
   ];
+  const adjByMs = (ms) => ADJS.find((a) => a.ms === ms);
+  const adjsFor = (noun) => (noun.a || []).map(adjByMs).filter(Boolean);
   const adjForm = (a, gg, n) => a[(gg === 'f' ? 'f' : 'm') + (n === 'p' ? 'p' : 's')];
   const SPECIAL_PRE = new Set(['beau', 'nouveau']); // formes « bel », « nouvel » : évitées devant voyelle
   const PRENOMS_M = ['Hugo', 'Nathan', 'Malo', 'Sacha', 'Noah', 'Adam', 'Tom', 'Yanis', 'Gabriel', 'Liam', 'Ethan', 'Arthur', 'Jules', 'Paul', 'Lucas', 'Robin', 'Oscar', 'Timéo'];
   const PRENOMS_F = ['Léa', 'Inès', 'Jade', 'Lina', 'Chloé', 'Zoé', 'Emma', 'Manon', 'Louise', 'Rose', 'Alice', 'Lou', 'Nina', 'Mia', 'Sofia', 'Anna', 'Elsa', 'Maëlle'];
+  const FAMILY = ['sœur', 'frère', 'cousin', 'cousine', 'ami', 'amie', 'voisin', 'voisine'];
 
   /* ===================== Conjugaison ===================== */
   const PERS = ['je', 'tu', 'il', 'nous', 'vous', 'ils'];
@@ -129,6 +141,8 @@
     courir: { pres: 'cours cours court courons courez courent', imp: 'courais courais courait courions couriez couraient', fut: 'courrai courras courra courrons courrez courront', pp: 'couru', aux: 'avoir' },
     prendre: { pres: 'prends prends prend prenons prenez prennent', imp: 'prenais prenais prenait prenions preniez prenaient', fut: 'prendrai prendras prendra prendrons prendrez prendront', pp: 'pris', aux: 'avoir' },
     voir: { pres: 'vois vois voit voyons voyez voient', imp: 'voyais voyais voyait voyions voyiez voyaient', fut: 'verrai verras verra verrons verrez verront', pp: 'vu', aux: 'avoir' },
+    lire: { pres: 'lis lis lit lisons lisez lisent', imp: 'lisais lisais lisait lisions lisiez lisaient', fut: 'lirai liras lira lirons lirez liront', pp: 'lu', aux: 'avoir' },
+    écrire: { pres: 'écris écris écrit écrivons écrivez écrivent', imp: 'écrivais écrivais écrivait écrivions écriviez écrivaient', fut: 'écrirai écriras écrira écrirons écrirez écriront', pp: 'écrit', aux: 'avoir' },
     faire: { pres: 'fais fais fait faisons faites font', imp: 'faisais faisais faisait faisions faisiez faisaient', fut: 'ferai feras fera ferons ferez feront', pp: 'fait', aux: 'avoir' },
   };
   const AUX_ETRE = new Set(['aller', 'venir', 'partir', 'arriver', 'rester', 'tomber', 'entrer', 'rentrer']);
@@ -164,30 +178,63 @@
     jeu: ['dans le jardin', 'au parc', 'dans la cour', 'sur la plage', 'dans la neige', 'chez les voisins'],
     eau: ['à la piscine', 'dans la mer', 'dans le lac', 'dans la rivière'],
     dest: ['à la piscine', 'à l’école', 'au marché', 'à la montagne', 'au cinéma', 'chez Mamie', 'à la bibliothèque', 'au zoo'],
-    dodo: ['dans la chambre', 'sous la tente', 'dans le grenier', 'chez Mamie'],
-    work: ['à l’école', 'dans la classe', 'à la bibliothèque', 'dans la cuisine'],
+    dodo: ['dans la chambre', 'sous la tente', 'chez Mamie'],
+    work: ['à l’école', 'dans la classe', 'à la bibliothèque'],
     chant: ['à la fête', 'sous la douche', 'dans la chorale', 'dans la voiture'],
     danse: ['à la fête', 'dans le salon', 'sur la scène'],
     run: ['dans le parc', 'sur la plage', 'dans la forêt', 'dans le jardin'],
-    come: ['à la maison', 'à la fête', 'dans le jardin', 'au marché'],
+    come: ['à la maison', 'à la fête', 'au marché'],
     arrive: ['à l’école', 'à la gare', 'au marché', 'à la maison'],
     leave: ['à la montagne', 'à la mer', 'en vacances', 'en voyage'],
-    stay: ['à la maison', 'dans la classe', 'chez Mamie', 'au lit'],
-    fall: ['dans la neige', 'dans la boue', 'dans l’herbe', 'dans le bassin'],
-    obj: ['sur la table', 'dans le jardin', 'dans la cuisine', 'à la maison', 'au marché', 'dans la cour'],
+    stay: ['à la maison', 'chez Mamie', 'au lit'],
+    fall: ['dans la neige', 'dans la boue', 'dans l’herbe'],
   };
-  // h : sujet humain obligatoire (pas « la chèvre dessine »)
+  // Chaque construction dit qui peut faire l'action (s : 'P' = une personne, ou une liste d'animaux),
+  // sur quoi (o : liste de noms), et où (pl : lieux qui vont avec). Ainsi la phrase a toujours un sens.
+  const L = (s) => s.split(',').map((x) => x.trim());
   const TR = [
-    { v: 'regarder', o: ['anim', 'obj'] }, { v: 'chercher', o: ['obj', 'anim'] }, { v: 'porter', o: ['obj'], h: 1 }, { v: 'dessiner', o: ['anim', 'obj'], h: 1 }, { v: 'ranger', o: ['obj'], h: 1 },
-    { v: 'manger', o: ['food'] }, { v: 'préparer', o: ['food'], h: 1 }, { v: 'aimer', o: ['food', 'anim'] }, { v: 'laver', o: ['obj', 'anim'], h: 1 }, { v: 'trouver', o: ['obj', 'anim'] },
-    { v: 'caresser', o: ['anim'], h: 1 }, { v: 'nourrir', o: ['anim'], h: 1 }, { v: 'choisir', o: ['obj', 'food'], h: 1 }, { v: 'finir', o: ['food'] }, { v: 'prendre', o: ['obj', 'food'], h: 1 },
-    { v: 'voir', o: ['anim', 'obj'] }, { v: 'faire', o: ['dish'], h: 1 }, { v: 'lancer', o: ['obj'], only: ['ballon', 'caillou', 'jeu'], h: 1 },
+    { v: 'manger', s: 'P', o: L('pomme, gâteau, tarte, crêpe, soupe, fraise, cerise, salade, fromage, orange'), pl: L('dans la cuisine, à la cantine, sous l’arbre, au goûter') },
+    { v: 'manger', s: L('lapin'), o: L('carotte, salade'), pl: L('dans le jardin, dans le pré') },
+    { v: 'manger', s: L('souris'), o: L('fromage'), pl: L('dans la cuisine, sous la table') },
+    { v: 'manger', s: L('écureuil'), o: L('noix'), pl: L('dans l’arbre, dans la forêt') },
+    { v: 'manger', s: L('cheval, chèvre, vache'), o: L('carotte, pomme, salade'), pl: L('dans le pré, à la ferme') },
+    { v: 'préparer', s: 'P', o: L('gâteau, tarte, soupe, salade, crêpe'), pl: L('dans la cuisine, pour la fête') },
+    { v: 'faire', s: 'P', o: L('gâteau, tarte, soupe, crêpe, dessin'), pl: L('dans la cuisine, pour la fête') },
+    { v: 'ranger', s: 'P', o: L('livre, cahier, crayon, jeu, trousse, chaussure, robe, dessin'), pl: L('dans le cartable, dans la boîte, dans la chambre, dans le placard'), own: 1 },
+    { v: 'chercher', s: 'P', o: L('clé, ballon, crayon, chaussure, livre, chat, chien, trousse'), pl: L('dans le jardin, sous le lit, dans la maison, dans la cour'), own: 1 },
+    { v: 'trouver', s: 'P', o: L('clé, caillou, feuille, ballon, crayon, photo, lettre'), pl: L('dans le jardin, sous le lit, sur la plage, dans la cour') },
+    { v: 'regarder', s: 'P', o: L('oiseau, bateau, photo, image, dessin'), pl: L('par la fenêtre, dans le salon') },
+    { v: 'regarder', s: 'P', o: L('cheval, poisson, canard, oiseau'), pl: L('au zoo, à la ferme, dans le parc') },
+    { v: 'regarder', s: L('chat'), o: L('oiseau, poisson, souris'), pl: L('par la fenêtre, dans le jardin') },
+    { v: 'porter', s: 'P', o: L('cartable, valise, sac, cadeau, boîte'), pl: L('à l’école, à la gare, à la maison'), own: 1 },
+    { v: 'dessiner', s: 'P', o: L('cheval, chat, bateau, oiseau, fleur, voiture'), pl: L('en classe, sur le cahier, au tableau') },
+    { v: 'laver', s: 'P', o: L('vélo, chien, voiture, robe'), pl: L('dans le jardin, dans la cour'), own: 1 },
+    { v: 'caresser', s: 'P', o: L('chat, chien, lapin, cheval, chèvre'), pl: L('à la ferme, dans le jardin, dans le pré') },
+    { v: 'nourrir', s: 'P', o: L('chat, chien, lapin, poule, canard, poisson, cheval, chèvre'), pl: L('à la ferme, dans le jardin') },
+    { v: 'lancer', s: 'P', o: L('ballon, caillou'), pl: L('dans la cour, dans le lac, sur la plage') },
+    { v: 'choisir', s: 'P', o: L('livre, gâteau, robe, jeu, carte, fleur'), pl: [] },
+    { v: 'prendre', s: 'P', o: L('ballon, sac, livre, pomme, vélo'), pl: [], own: 1 },
+    { v: 'voir', s: 'P', o: L('renard, écureuil, loup, hibou'), pl: L('dans la forêt') },
+    { v: 'voir', s: 'P', o: L('bateau, canard, poisson'), pl: L('sur le lac, dans le port, sur la rivière') },
+    { v: 'lire', s: 'P', o: L('livre, journal, lettre, carte'), pl: L('dans la chambre, à la bibliothèque, dans le salon') },
+    { v: 'écrire', s: 'P', o: L('lettre, carte'), pl: L('dans la chambre, en classe') },
+    { v: 'finir', s: 'P', o: L('soupe, gâteau, tarte, dessin'), pl: [], own: 1 },
+    { v: 'aimer', s: 'P', o: L('chat, chien, cheval, gâteau, fraise, crêpe, fleur'), pl: [], det: 'defp' },
+    { v: 'aimer', s: L('chat'), o: L('poisson'), pl: [], det: 'defp' },
   ];
   const IN = [
-    { v: 'jouer', pl: 'jeu' }, { v: 'travailler', pl: 'work', h: 1 }, { v: 'chanter', pl: 'chant', h: 1 }, { v: 'danser', pl: 'danse', h: 1 }, { v: 'nager', pl: 'eau' }, { v: 'courir', pl: 'run' },
-    { v: 'dormir', pl: 'dodo' }, { v: 'aller', pl: 'dest', h: 1 }, { v: 'venir', pl: 'come', h: 1 }, { v: 'arriver', pl: 'arrive', h: 1 }, { v: 'partir', pl: 'leave', h: 1 }, { v: 'rester', pl: 'stay', h: 1 }, { v: 'tomber', pl: 'fall' },
+    { v: 'jouer', s: 'P', pl: PLACES.jeu }, { v: 'jouer', s: L('chat, chien'), pl: L('dans le jardin, sur le tapis, dans la cour') },
+    { v: 'travailler', s: 'P', pl: PLACES.work }, { v: 'chanter', s: 'P', pl: PLACES.chant }, { v: 'chanter', s: L('oiseau'), pl: L('dans l’arbre, dans le jardin') },
+    { v: 'danser', s: 'P', pl: PLACES.danse }, { v: 'nager', s: 'P', pl: PLACES.eau }, { v: 'nager', s: L('poisson, canard'), pl: L('dans le lac, dans la rivière, dans le bassin') },
+    { v: 'courir', s: 'P', pl: PLACES.run }, { v: 'courir', s: L('chien, cheval, lapin'), pl: L('dans le pré, dans le jardin, sur la plage') },
+    { v: 'dormir', s: 'P', pl: PLACES.dodo }, { v: 'dormir', s: L('chat'), pl: L('sur le lit, sur le canapé, au soleil') }, { v: 'dormir', s: L('hibou'), pl: L('dans le grenier, dans l’arbre') },
+    { v: 'aller', s: 'P', pl: PLACES.dest }, { v: 'venir', s: 'P', pl: PLACES.come }, { v: 'arriver', s: 'P', pl: PLACES.arrive }, { v: 'partir', s: 'P', pl: PLACES.leave }, { v: 'rester', s: 'P', pl: PLACES.stay },
+    { v: 'tomber', s: 'P', pl: PLACES.fall }, { v: 'tomber', s: L('feuille'), pl: L('dans le jardin, sur le chemin, dans la cour') },
   ];
-  const DI = [{ v: 'donner' }, { v: 'prêter' }, { v: 'montrer' }, { v: 'apporter' }];
+  const DI = [
+    { v: 'donner', o: L('cadeau, livre, fleur, pomme, gâteau') }, { v: 'prêter', o: L('vélo, crayon, livre, ballon, jeu') }, { v: 'montrer', o: L('photo, dessin, image, cahier') },
+    { v: 'apporter', o: L('gâteau, tarte, cadeau, fleur') }, { v: 'écrire', o: L('lettre, carte') },
+  ];
   const SIMPLE_VERBS = new Set(['regarder', 'chercher', 'porter', 'dessiner', 'ranger', 'manger', 'aimer', 'laver', 'trouver', 'caresser', 'préparer', 'jouer', 'travailler', 'chanter', 'danser', 'nager', 'aller', 'arriver', 'rester', 'tomber', 'donner', 'montrer']);
   const TIMES = {
     pres: [[['chaque', 'det'], ['matin', 'nom']], [['aujourd’hui', 'adv']], [['le', 'det'], ['mercredi', 'nom']], [['souvent', 'adv']], [['le', 'det'], ['soir', 'nom']]],
@@ -234,25 +281,28 @@
         const [a, b] = w.split('’');
         return [T(a + '’', 'det'), T(b, 'nom')];
       }
-      if (['dans', 'sur', 'sous', 'chez', 'en', 'près', 'de'].includes(w)) return [T(w, 'prep')];
+      if (['dans', 'sur', 'sous', 'chez', 'en', 'près', 'de', 'par', 'pour'].includes(w)) return [T(w, 'prep')];
       if (w === 'à') return [T(w, 'prep', { cat: 'homophone', why: HOMO_WHY['à'], notion: 'FO1' })];
       if (['le', 'la', 'les', 'au', 'aux'].includes(w)) return [T(w, w.startsWith('a') ? 'detc' : 'det')];
       return [T(w, 'nom')];
     });
 
-  // Groupe nominal
+  // Groupe nominal. o.nouns : noms permis ; o.owner : personne du possesseur (pour mon / ton / son / notre / votre / leur)
+  const POSS = [['mon', 'ma', 'mes'], ['ton', 'ta', 'tes'], ['son', 'sa', 'ses'], ['notre', 'notre', 'nos'], ['votre', 'votre', 'vos'], ['leur', 'leur', 'leurs']];
   function makeGN(cls, o = {}) {
-    const pool = o.noun ? [o.noun] : nounsOf(cls).filter((n) => !o.only || o.only.includes(n.s));
+    let pool = o.noun ? [o.noun] : o.nouns ? o.nouns.map(nounByS).filter(Boolean) : nounsOf(cls).filter((n) => !o.only || o.only.includes(n.s));
     const noun = pick(pool);
     const n = o.n || (A.chance(o.pPlural ?? 0.4) ? 'p' : 's');
     const gg = noun.g;
-    const kind = o.det || pick(['def', 'def', 'indef', 'poss', 'dem']);
-    const D = { def: ['le', 'la', 'les'], indef: ['un', 'une', 'des'], poss: ['son', 'sa', 'ses'], poss1: ['mon', 'ma', 'mes'], dem: ['ce', 'cette', 'ces'] }[kind];
+    let kind = o.det || pick(['def', 'def', 'indef', 'poss', 'dem']);
+    if (kind === 'defp') kind = 'def';
+    const D = { def: ['le', 'la', 'les'], indef: ['un', 'une', 'des'], poss: POSS[o.owner ?? 2], poss1: ['mon', 'ma', 'mes'], dem: ['ce', 'cette', 'ces'] }[kind];
     let det = n === 'p' ? D[2] : gg === 'f' ? D[1] : D[0];
     const nounW = n === 'p' ? noun.p : noun.s;
     let adj = null;
     if (o.adj && A.chance(o.adj)) {
-      const cands = ADJS.filter((a) => a.c.includes(noun.c) && !(a.pre && SPECIAL_PRE.has(a.ms) && startsVowel(nounW)));
+      const base = noun.a ? adjsFor(noun) : [];
+      const cands = base.filter((a) => !(a.pre && SPECIAL_PRE.has(a.ms) && startsVowel(nounW)));
       if (cands.length) adj = pick(cands);
     }
     if (det === 'des' && adj && adj.pre) det = 'de';
@@ -260,6 +310,8 @@
     const detTok = T(det, 'det', { el: ['le', 'la', 'de'].includes(det), mod: kind, g: gg, n });
     if (det === 'de') detTok.tip = 'Devant un adjectif au pluriel, « des » devient « de » : de beaux jouets.';
     if (['son', 'ses', 'ces'].includes(det)) Object.assign(detTok, { cat: 'homophone', why: HOMO_WHY[det], notion: 'FO1' });
+    if (det === 'leurs') Object.assign(detTok, { cat: 'accord', why: '« leurs » prend un s quand ils ont plusieurs choses : leurs livres.', notion: 'FO2' });
+    if (det === 'leur' && o.owner === 5) detTok.tip = '« leur » sans s : ils ont une seule chose chacun.';
     toks.push(detTok);
     const nounTok = T(nounW, 'nom', { head: true });
     if (n === 'p' && noun.p !== noun.s) Object.assign(nounTok, { cat: 'accord', why: `« ${det} » annonce un pluriel : on écrit « ${nounW} »${/x$/.test(nounW) ? ', avec un x' : ', avec un s'}.`, notion: 'FO2' });
@@ -278,8 +330,14 @@
     return { toks, g: gg, n, noun, person: n === 'p' ? 5 : 2, text: null, adj };
   }
 
-  // Sujet
+  // Sujet. o.animals : liste d'animaux permis (sinon une personne)
   function makeSubject(o = {}) {
+    if (o.animals) {
+      const living = o.animals.every((x) => (nounByS(x) || {}).c === 'anim');
+      const gn = makeGN('anim', { nouns: o.animals, adj: o.adj, det: living ? pick(['def', 'def', 'poss1', 'dem']) : pick(['def', 'def', 'dem']), pPlural: o.pPlural });
+      gn.toks.forEach((t) => (t.subj = true));
+      return { toks: gn.toks, person: gn.person, g: gn.g, n: gn.n, kind: 'gn', gn };
+    }
     const r = Math.random();
     const allowPron = o.pron !== false;
     if (allowPron && r < (o.pPron ?? 0.4)) {
@@ -294,7 +352,7 @@
       if (w === 'on') Object.assign(tok, { cat: 'homophone', why: HOMO_WHY.on, notion: 'FO1' });
       return { toks: [tok], person: p, g: gg, n: p >= 3 ? 'p' : 's', kind: 'pron', w };
     }
-    if (r < (o.pPron ?? 0.4) + 0.2) {
+    if (r < (o.pPron ?? 0.4) + 0.25) {
       // prénom(s)
       if (o.pairs && A.chance(0.5)) {
         const a = pick([...PRENOMS_M, ...PRENOMS_F]);
@@ -307,7 +365,9 @@
       const nm = pick(f ? PRENOMS_F : PRENOMS_M);
       return { toks: [T(nm, 'nom', { proper: true, subj: true })], person: 2, g: f ? 'f' : 'm', n: 's', kind: 'name' };
     }
-    const gn = makeGN(o.cls || ['pers', 'anim'], { adj: o.adj, det: pick(['def', 'def', 'poss1', 'dem']), pPlural: o.pPlural });
+    // une personne : « mon frère », « la maîtresse », « ces enfants »…
+    const fam = A.chance(0.5);
+    const gn = makeGN('pers', { nouns: fam ? FAMILY : ['garçon', 'fille', 'enfant', 'élève', 'maîtresse', 'voisin', 'voisine'], adj: o.adj, det: fam ? pick(['poss1', 'poss1', 'def']) : pick(['def', 'def', 'dem']), pPlural: o.pPlural });
     gn.toks.forEach((t) => (t.subj = true));
     return { toks: gn.toks, person: gn.person, g: gn.g, n: gn.n, kind: 'gn', gn };
   }
@@ -371,8 +431,8 @@
       }
       if (t.el && v) t.w = t.w.charAt(0) + '’';
       else if (t.w === 'ce' && t.pos === 'det' && v) t.w = 'cet';
-      else if (['ma', 'sa'].includes(t.w) && t.pos === 'det' && v) {
-        t.w = t.w === 'ma' ? 'mon' : 'son';
+      else if (['ma', 'ta', 'sa'].includes(t.w) && t.pos === 'det' && v) {
+        t.w = { ma: 'mon', ta: 'ton', sa: 'son' }[t.w];
         if (t.w === 'son') Object.assign(t, { cat: 'homophone', why: HOMO_WHY.son, notion: 'FO1' });
       }
     }
@@ -382,33 +442,39 @@
   }
 
   // Construit une phrase complète, avec ses groupes (pour la lecture lente) et ses annotations.
+  const ANIM_ATTR = ['content', 'fatigué', 'joyeux', 'curieux'];
+  const PERS_ATTR = ADJS.filter((a) => a.at);
   function sentence(o) {
     const tense = o.tense || 'pres';
     const kind = o.kind || pick(['trans', 'trans', 'intr', 'attr', ...(o.tier >= 3 ? ['indir'] : [])]);
-    const frIn = kind === 'intr' ? pick(o.simple ? IN.filter((x) => SIMPLE_VERBS.has(x.v)) : IN) : null;
-    const frTr = kind === 'trans' ? pick(o.simple ? TR.filter((x) => SIMPLE_VERBS.has(x.v)) : TR) : null;
-    const human = kind === 'indir' || (frIn && frIn.h) || (frTr && frTr.h);
-    const S = makeSubject({ adj: o.adj, pPron: o.pPron, pairs: o.pairs, pPlural: o.pPlural, persons: o.persons, cls: human ? ['pers'] : ['pers', 'anim'], pron: !(tense === 'pc' && kind === 'intr') || undefined });
-    // passé composé + être : pas de « je », « tu », « nous », « vous » (genre inconnu)
-    if (tense === 'pc' && S.kind === 'pron' && [0, 1, 3, 4].includes(S.person) && kind === 'intr') return sentence(o);
-    if (tense === 'pc' && S.kind === 'pron' && S.w === 'on' && kind === 'intr') return sentence(o);
+    const pool = (arr) => (o.simple ? arr.filter((x) => SIMPLE_VERBS.has(x.v)) : arr);
+    const frIn = kind === 'intr' ? pick(pool(IN)) : null;
+    const frTr = kind === 'trans' ? pick(pool(TR)) : null;
+    const fr0 = frIn || frTr;
+    let animals = fr0 && fr0.s !== 'P' ? fr0.s : null;
+    if (kind === 'attr' && A.chance(0.3)) animals = L('chat, chien, cheval, lapin, oiseau, renard, écureuil, chèvre, hamster');
+    const S = makeSubject({ adj: o.adj, pPron: o.pPron, pairs: o.pairs, pPlural: o.pPlural, persons: o.persons, animals, pron: !(tense === 'pc' && kind === 'intr') || undefined });
+    // passé composé + être : pas de « je », « tu », « nous », « vous », « on » (genre inconnu)
+    if (tense === 'pc' && S.kind === 'pron' && kind === 'intr') return sentence(o);
     const groups = [];
     let toks = [];
-    let time = null;
     if (o.time && A.chance(o.time)) {
-      time = pick(TIMES[tense]).map(([w, pos]) => T(w, pos));
+      const time = pick(TIMES[tense]).map(([w, pos]) => T(w, pos));
       toks.push(...time, T(',', 'ponct'));
       groups.push(time.map((t) => t.w).join(' '));
     }
     toks.push(...S.toks);
     groups.push(S.toks.map((t) => t.w).join(' '));
     const neg = o.neg && A.chance(o.neg);
-    let inf, vt, rest = [];
+    let inf,
+      vt,
+      rest = [];
+    const owner = S.person;
     if (kind === 'attr') {
       inf = 'être';
       const t2 = tense === 'pc' ? 'imp' : tense;
       vt = verbToks('être', t2, S, neg);
-      const cands = ADJS.filter((a) => a.at);
+      const cands = S.gn && S.gn.noun.c === 'anim' ? [...new Set([...adjsFor(S.gn.noun), ...ANIM_ATTR.map(adjByMs)])].filter((a) => !S.gn.adj || a !== S.gn.adj) : PERS_ATTR.filter((a) => !S.gn || a !== S.gn.adj);
       const a1 = pick(cands);
       const mk = (a) => {
         const w = adjForm(a, S.g, S.n);
@@ -417,7 +483,7 @@
         return t;
       };
       rest.push(mk(a1));
-      if (o.tier >= 2 && A.chance(0.5)) {
+      if (o.tier >= 2 && cands.length > 1 && A.chance(0.5)) {
         let a2 = pick(cands);
         while (a2 === a1) a2 = pick(cands);
         rest.push(T('et', 'conj', { cat: 'homophone', why: HOMO_WHY.et, notion: 'FO1' }), mk(a2));
@@ -425,32 +491,31 @@
       return finish(toks, vt, rest, groups, S, t2, inf, neg, kind, o);
     }
     if (kind === 'intr') {
-      const fr = frIn;
-      inf = fr.v;
+      inf = frIn.v;
       vt = verbToks(inf, tense, S, neg);
-      rest.push(...phraseToks(pick(PLACES[fr.pl])));
+      rest.push(...phraseToks(pick(frIn.pl)));
       return finish(toks, vt, rest, groups, S, tense, inf, neg, kind, o);
     }
     if (kind === 'indir') {
       const fr = pick(DI);
       inf = fr.v;
       vt = verbToks(inf, tense, S, neg);
-      const obj = makeGN('obj', { adj: o.adj, det: neg ? 'indef' : pick(['indef', 'poss', 'def']), pPlural: 0.35 });
+      const obj = makeGN('obj', { nouns: fr.o, adj: o.adj, det: neg ? 'indef' : pick(['indef', 'indef', 'poss']), owner, pPlural: 0.3 });
       if (neg && obj.toks[0].mod === 'indef') obj.toks.unshift(T('de', 'prep', { el: true }));
-      const rec = makeGN('pers', { det: pick(['def', 'poss']), pPlural: 0.4 });
+      const rec = A.chance(0.7) || (S.gn && S.gn.noun.c === 'pers' && !FAMILY.includes(S.gn.noun.s)) ? makeGN('pers', { nouns: FAMILY, det: 'poss', owner, pPlural: 0.3 }) : makeGN('pers', { nouns: ['maîtresse', 'voisin', 'voisine'], det: 'def', n: 's' });
       rest.push(...obj.toks, T('à', 'prep', { cat: 'homophone', why: HOMO_WHY['à'], notion: 'FO1' }), ...rec.toks);
       return finish(toks, vt, rest, groups, S, tense, inf, neg, kind, o);
     }
     // transitif
-    const fr = frTr;
-    inf = fr.v;
+    inf = frTr.v;
     vt = verbToks(inf, tense, S, neg);
-    const cls = fr.o.includes('dish') ? 'food' : fr.o;
-    const only = fr.o.includes('dish') ? [...DISH] : fr.only;
-    const obj = makeGN(cls, { adj: o.adj, det: neg ? 'indef' : undefined, pPlural: o.pPlural ?? 0.4, only });
+    let det, n;
+    if (frTr.det === 'defp') (det = 'def'), (n = 'p');
+    else det = neg ? 'indef' : pick(frTr.own ? ['poss', 'poss', 'def', 'indef'] : ['def', 'indef', 'indef', 'dem']);
+    const obj = makeGN('obj', { nouns: frTr.o, adj: o.adj, det, n, owner, pPlural: o.pPlural ?? 0.4 });
     if (neg && obj.toks[0].mod === 'indef') obj.toks.unshift(T('de', 'prep', { el: true }));
     rest.push(...obj.toks);
-    if (o.place && A.chance(o.place)) rest.push(...phraseToks(pick(PLACES.obj)));
+    if (frTr.pl.length && o.place && A.chance(o.place)) rest.push(...phraseToks(pick(frTr.pl)));
     return finish(toks, vt, rest, groups, S, tense, inf, neg, kind, o);
   }
   function finish(toks, vt, rest, groups, S, tense, inf, neg, kind, o) {
@@ -840,7 +905,7 @@
       // l'intrus
       const t = pick(['nom', 'verbe', 'adj']);
       const nouns = shuffle(NOUNS).slice(0, 6).map((n) => n.s);
-      const verbs = shuffle([...TR, ...IN].map((x) => x.v)).slice(0, 6);
+      const verbs = shuffle([...new Set([...TR, ...IN].map((x) => x.v))]).slice(0, 6);
       const adjs = shuffle(ADJS).slice(0, 6).map((a) => a.ms);
       const pools = { nom: nouns, verbe: verbs, adj: adjs };
       const others = ['nom', 'verbe', 'adj'].filter((x) => x !== t);
@@ -907,10 +972,10 @@
       // sujet composé avec « moi » / « toi »
       const pair = pick([['moi', 3, 'nous'], ['toi', 4, 'vous']]);
       const other = pick([...PRENOMS_F, ...PRENOMS_M]);
-      const fr = pick(IN.filter((x) => SIMPLE_VERBS.has(x.v) && !AUX_ETRE.has(x.v)));
+      const fr = pick(IN.filter((x) => x.s === 'P' && SIMPLE_VERBS.has(x.v) && !AUX_ETRE.has(x.v)));
       const tense = pick(['pres', 'imp', 'fut']);
       const f = conj(fr.v, tense, pair[1]);
-      const place = pick(PLACES[fr.pl]);
+      const place = pick(fr.pl);
       const wrong = [conj(fr.v, tense, 5), conj(fr.v, tense, 2), conj(fr.v, tense, pair[1] === 3 ? 4 : 3)];
       const choices = shuffle([f, ...new Set(wrong)].filter((x, i, a) => a.indexOf(x) === i)).slice(0, 4);
       if (!choices.includes(f)) choices[0] = f;
@@ -951,11 +1016,15 @@
   const capS = (s) => cap(s);
   const attrAdj = () => pick(ADJS.filter((x) => x.at));
   const agreePP = (pp, gg, n) => pp + (gg === 'f' ? 'e' : '') + (n === 'p' ? 's' : '');
+  const MINE = ['livre', 'cahier', 'vélo', 'ballon', 'sac', 'cartable', 'crayon', 'jeu'];
   const HOMO_TEMPLATES = {
     a: () => [capS(someone('s').s) + ' ', GAP.a, ' ' + gn('obj', { det: 'indef', adj: 0.5 }) + '.'],
-    a2: () => [capS(someone('s').s) + ' ', GAP.a, ' ' + pick(['rangé', 'trouvé', 'regardé', 'dessiné', 'lavé', 'cherché']) + ' ' + gn('obj', { det: 'poss', adj: 0.3 }) + '.'],
+    a2: () => [capS(someone('s').s) + ' ', GAP.a, ' ' + pick(['rangé', 'trouvé', 'cherché', 'perdu', 'oublié']) + ' ' + gn('obj', { nouns: [...MINE, 'trousse', 'clé'], det: 'poss', adj: 0.3 }) + '.'],
     à: () => [capS(someone('s').s) + ' ' + conj(pick(['aller', 'arriver', 'rester']), 'pres', 2) + ' ', GAP['à'], ' ' + pick(['la piscine', 'la maison', 'la montagne', 'la bibliothèque', 'l’école', 'la fête']) + '.'],
-    à2: () => [capS(someone('s').s) + ' ' + conj(pick(['donner', 'prêter', 'montrer']), 'pres', 2) + ' ' + gn('obj', { det: 'indef' }) + ' ', GAP['à'], ' ' + pick(['sa sœur', 'son frère', 'la voisine', 'sa cousine', 'son ami']) + '.'],
+    à2: () => {
+      const fr = pick(DI.slice(0, 4));
+      return [capS(someone('s').s) + ' ' + conj(fr.v, 'pres', 2) + ' ' + gn('obj', { nouns: fr.o, det: 'indef' }) + ' ', GAP['à'], ' ' + pick(['sa sœur', 'son frère', 'la voisine', 'sa cousine', 'son ami']) + '.'];
+    },
     et: () => [pick(PRENOMS_F) + ' ', GAP.et, ' ' + pick(PRENOMS_M) + ' ' + conj(pick(['jouer', 'chanter', 'danser']), 'pres', 5) + ' ' + pick(['dans le jardin', 'dans la cour', 'sur la plage', 'à la fête']) + '.'],
     et2: () => [capS(someone('s').s) + ' mange ' + gn('food', { det: 'indef', n: 's' }) + ' ', GAP.et, ' ' + gn('food', { det: 'indef', n: 's' }) + '.'],
     est: () => {
@@ -971,7 +1040,7 @@
     },
     ont: () => [capS(someone('p').s) + ' ', GAP.ont, ' ' + gn(pick(['obj', 'anim']), { det: 'indef', adj: 0.4 }) + '.'],
     ont2: () => [capS(someone('p').s) + ' ', GAP.ont, ' ' + pick(['mangé', 'préparé', 'choisi', 'fini']) + ' ' + gn('food', { det: 'def', adj: 0.3 }) + '.'],
-    son: () => [capS(someone('s').s) + ' ' + conj(pick(['ranger', 'chercher', 'laver', 'prendre']), 'pres', 2) + ' ', GAP.son, ' ' + pick(nounsOf('obj').filter((n) => n.g === 'm')).s + '.'],
+    son: () => [capS(someone('s').s) + ' ' + conj(pick(['ranger', 'chercher', 'laver', 'prendre']), 'pres', 2) + ' ', GAP.son, ' ' + pick(MINE) + '.'],
     sont: () => {
       const S = someone('p'),
         a = attrAdj();
@@ -998,9 +1067,9 @@
     },
     () => {
       const S = someone('p');
-      return [capS(S.s) + ' ', GAP.ont, ' ' + pick(['rangé', 'cherché', 'lavé']) + ' leur ' + pick(nounsOf('obj')).s + ' ', GAP.et, ' ', GAP.sont, ' ' + agreePP(pick(['parti', 'sorti', 'rentré']), S.g, 'p') + '.'];
+      return [capS(S.s) + ' ', GAP.ont, ' ' + pick(['rangé', 'cherché', 'lavé']) + ' leur ' + pick(MINE) + ' ', GAP.et, ' ', GAP.sont, ' ' + agreePP(pick(['parti', 'sorti', 'rentré']), S.g, 'p') + '.'];
     },
-    () => [capS(someone('s').s) + ' ' + conj(pick(['prendre', 'chercher', 'ranger']), 'pres', 2) + ' ', GAP.son, ' ' + pick(nounsOf('obj').filter((n) => n.g === 'm')).s + ' ', GAP.et, ' ', GAP.son, ' ' + pick(nounsOf('obj').filter((n) => n.g === 'm')).s + '.'],
+    () => [capS(someone('s').s) + ' ' + conj(pick(['prendre', 'chercher', 'ranger']), 'pres', 2) + ' ', GAP.son, ' ' + pick(MINE) + ' ', GAP.et, ' ', GAP.son, ' ' + pick(MINE) + '.'],
     () => [{ ...GAP.on, choices: ['On', 'Ont'] }, ' ' + conj(pick(['jouer', 'travailler', 'chanter']), 'pres', 2) + ' ', GAP['à'], ' ' + pick(['la maison', 'la piscine', 'la fête']) + ' ', GAP.et, ' ' + pick(['on rit', 'on chante', 'on danse']) + '.'],
     () => {
       const S = someone('s');
