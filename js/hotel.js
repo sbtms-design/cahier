@@ -239,7 +239,11 @@
         // caméra : la scène remplit toute la zone (bord à bord) et suit le personnage
         const vw = avail,
           vh = availH;
-        const cover = Math.max(S, Math.ceil(((vw * dpr) / W) * 2) / 2, Math.ceil(((vh * dpr) / Hh) * 2) / 2);
+        // vue d'ensemble : remplit la largeur, sans trop rogner en hauteur (téléphone : pièce entière)
+        const wr = (vw * dpr) / W,
+          hr = (vh * dpr) / Hh;
+        const half = (v) => Math.max(1, Math.floor(v * 2) / 2);
+        const cover = Math.max(half(Math.min(wr, hr)), Math.min(half(wr * 1.06), half(hr * 1.35)));
         S = sc.zoomed ? Math.max(cover + 1, Math.floor((vh * dpr) / 290)) : cover;
         sc.vw = Math.ceil((vw * dpr) / S);
         sc.vh = Math.ceil((vh * dpr) / S);
