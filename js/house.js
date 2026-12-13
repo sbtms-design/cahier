@@ -1,7 +1,7 @@
 /* Maison isométrique : une pièce à meubler avec les pièces gagnées. Dessin original, en SVG. */
 (function (g) {
   const A = g.A;
-  const N = 6; // pièce de 6 × 6 cases
+  const N = 8; // pièce de 8 × 8 cases (hôtel ; les anciennes pièces 6 × 6 y tiennent)
   const TW = 64,
     TH = 32,
     WALL = 120;
@@ -512,6 +512,8 @@
 
   A.house = {
     N,
+    // outils de dessin partagés avec l'hôtel (hotel.js)
+    _k: { P, box, poly, ell, shade, pts, M, W, TW, TH, WALL, OX, OY, floorTile },
     newHouse: () => A.house.norm({}),
     // Convertit une ancienne maison (une seule pièce) au nouveau format, sans rien perdre
     norm(h) {
@@ -608,7 +610,7 @@
       const floor = A.FLOORS.find((f) => f.id === room.floor) || A.FLOORS[0];
       let s = drawWalls(wall, rt.out);
       // fenêtre fixe (pièces intérieures)
-      if (!rt.out) s += poly([P(0, 3.6, 100), P(0, 5.2, 100), P(0, 5.2, 52), P(0, 3.6, 52)], '#fff') + poly([P(0, 3.7, 96), P(0, 5.1, 96), P(0, 5.1, 56), P(0, 3.7, 56)], '#bfe3f0') + poly([P(0, 4.37, 96), P(0, 4.43, 96), P(0, 4.43, 56), P(0, 4.37, 56)], '#fff');
+      if (!rt.out) s += poly([P(0, N - 2.4, 100), P(0, N - 0.8, 100), P(0, N - 0.8, 52), P(0, N - 2.4, 52)], '#fff') + poly([P(0, N - 2.3, 96), P(0, N - 0.9, 96), P(0, N - 0.9, 56), P(0, N - 2.3, 56)], '#bfe3f0') + poly([P(0, N - 1.63, 96), P(0, N - 1.57, 96), P(0, N - 1.57, 56), P(0, N - 1.63, 56)], '#fff');
       // sol
       for (let x = 0; x < N; x++)
         for (let y = 0; y < N; y++) {
@@ -654,7 +656,7 @@
         else if (!rt.out)
           for (let i = 0; i < N; i++) {
             s += poly([P(i, 0, 104), P(i + 1, 0, 104), P(i + 1, 0, 36), P(i, 0, 36)], 'transparent', `class="hit wall" data-wall="L,${i}"`);
-            if (i < 3) s += poly([P(0, i, 104), P(0, i + 1, 104), P(0, i + 1, 36), P(0, i, 36)], 'transparent', `class="hit wall" data-wall="R,${i}"`);
+            if (i < N - 3) s += poly([P(0, i, 104), P(0, i + 1, 104), P(0, i + 1, 36), P(0, i, 36)], 'transparent', `class="hit wall" data-wall="R,${i}"`);
           }
       }
       const Wd = OX * 2,

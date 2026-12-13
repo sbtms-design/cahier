@@ -413,9 +413,9 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces</span><button class="btn ghost" data-act="house">Ma maison</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
         </div>
-        <button class="heroHouse" data-act="house" aria-label="Ma maison">${(() => { const h = A.house.norm(p.house), room = A.house.room(h), [x, y] = A.house.spawn(room); return A.house.render(room, { hero: { fx: x, fy: y, perso: h.perso } }); })()}</button>
+        <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
       </section>
       <h2>Matières</h2>
       <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
@@ -425,6 +425,7 @@
         <button class="tile" data-act="parent"><b>Parents</b><span>Réglages et suivi</span></button>
       </div>
     </main>`;
+    mountHallMini();
   }
 
   /* ===================== Carte des Maths ===================== */
@@ -1333,196 +1334,334 @@
   }
 
   /* ===================== Maison ===================== */
-  let H = { tab: 'meubles', cat: 'tout', sel: -1, placing: null, heroPos: {}, anim: 0, bubble: '' };
-  const HP = () => A.house.norm(P().house);
+  /* ===================== Hôtel des Étoiles (partie jeu, séparée des exercices) ===================== */
+  let H = { view: 'hall', visit: null, vcur: 0, tab: null, cat: 'tout', sel: -1, placing: null, heroPos: {}, hallPos: {}, sc: null };
+  const HP = () => {
+    const h = A.house.norm(P().house);
+    h.tops = h.tops || ['tshirt'];
+    h.bottoms = h.bottoms || ['jean'];
+    return h;
+  };
   const RM = () => A.house.room(P().house);
+  const DOORC = ['#2f9c95', '#e0675a', '#5a8fd6', '#9a6fd0'];
+  const owners = () => Object.keys(S.profiles).slice(0, 4).map((id, i) => ({ id, color: DOORC[i] }));
+  const persoOf = (o) => A.house.norm(o.house || A.house.newHouse()).perso;
+  const fresh = (a) => Object.assign(a, { walking: false, depth: null, emo: '', jump: 0 });
   const heroOf = (h) => {
     const room = A.house.room(h);
     const key = P().id + ':' + h.cur;
     let hp = H.heroPos[key];
-    if (!hp || A.house.blocked(room).has(hp.x + ',' + hp.y)) {
+    if (!hp || A.house.blocked(room).has(Math.round(hp.fx) + ',' + Math.round(hp.fy))) {
       const [x, y] = A.house.spawn(room);
-      hp = H.heroPos[key] = { x, y, fx: x, fy: y, dir: 0, ph: 0 };
+      hp = H.heroPos[key] = { fx: x, fy: y, dir: 0 };
     }
-    return hp;
+    hp.perso = h.perso;
+    return fresh(hp);
   };
-  const roomSVG = () => {
-    const h = HP(),
-      hp = heroOf(h);
-    const target = H.placing ? A.item(H.placing.id).kind : null;
-    return A.house.render(A.house.room(h), { sel: H.sel, target, hero: { ...hp, perso: h.perso, bubble: H.bubble } });
+  const drawRoom = () => H.sc && H.sc.draw();
+  const swatches = (key, list) => `<div class="swl">${list.map((c, i) => `<button class="swb ${(HP().perso[key] || 0) === i ? 'on' : ''}" style="background:${c}" data-act="perso" data-arg="${key},${i}" aria-label="couleur ${i + 1}"></button>`).join('')}</div>`;
+  // icônes pixel du dock
+  const PXI = {
+    hall: '<rect x="3" y="9" width="18" height="12" fill="#ffd23f"/><rect x="1" y="7" width="22" height="3" fill="#e0675a"/><rect x="5" y="3" width="14" height="4" fill="#e0675a"/><rect x="10" y="14" width="4" height="7" fill="#8a5a3c"/><rect x="5" y="12" width="3" height="3" fill="#9fd4ec"/><rect x="16" y="12" width="3" height="3" fill="#9fd4ec"/>',
+    lift: '<rect x="4" y="2" width="16" height="20" fill="#d9a441"/><rect x="6" y="4" width="6" height="18" fill="#8fa3bf"/><rect x="12" y="4" width="6" height="18" fill="#7d92b0"/><rect x="9" y="7" width="6" height="2" fill="#ffd23f"/><rect x="10" y="5" width="4" height="2" fill="#ffd23f"/>',
+    shop: '<rect x="3" y="8" width="18" height="13" fill="#e0675a"/><rect x="3" y="8" width="18" height="3" fill="#ffd6c9"/><rect x="8" y="3" width="2" height="6" fill="#8a5a3c"/><rect x="14" y="3" width="2" height="6" fill="#8a5a3c"/><rect x="8" y="3" width="8" height="2" fill="#8a5a3c"/><rect x="10" y="13" width="4" height="4" fill="#ffd23f"/>',
+    deco: '<rect x="3" y="3" width="14" height="7" fill="#5a8fd6"/><rect x="17" y="5" width="3" height="3" fill="#8a5a3c"/><rect x="19" y="5" width="2" height="8" fill="#8a5a3c"/><rect x="11" y="12" width="9" height="2" fill="#8a5a3c"/><rect x="10" y="12" width="3" height="10" fill="#c99a6b"/>',
+    perso: '<rect x="8" y="2" width="8" height="8" fill="#f6d2b8"/><rect x="7" y="1" width="10" height="3" fill="#7a4e2d"/><rect x="10" y="5" width="1" height="2" fill="#2b1d16"/><rect x="13" y="5" width="1" height="2" fill="#2b1d16"/><rect x="6" y="11" width="12" height="7" fill="#5a8fd6"/><rect x="8" y="18" width="3" height="5" fill="#2f3b5c"/><rect x="13" y="18" width="3" height="5" fill="#2f3b5c"/>',
+    stock: '<rect x="3" y="9" width="18" height="12" fill="#c99a6b"/><rect x="2" y="6" width="20" height="4" fill="#a8754f"/><rect x="10" y="11" width="4" height="3" fill="#ffd23f"/>',
+    back: '<rect x="4" y="4" width="13" height="16" fill="#fff"/><rect x="4" y="4" width="2" height="16" fill="#5a8fd6"/><rect x="8" y="8" width="7" height="2" fill="#5a8fd6"/><rect x="8" y="12" width="5" height="2" fill="#5a8fd6"/><rect x="17" y="6" width="3" height="14" fill="#e0675a"/>',
   };
-  const drawRoom = () => {
-    const el = $('#room');
-    if (el) el.innerHTML = roomSVG();
-  };
-  const swatches = (key, list) => `<div class="swl">${list.map((c, i) => `<button class="swb ${HP().perso[key] === i ? 'on' : ''}" style="background:${c}" data-act="perso" data-arg="${key},${i}" aria-label="couleur ${i + 1}"></button>`).join('')}</div>`;
-  function scrHouse() {
+  const pxi = (k) => `<svg viewBox="0 0 24 24" width="30" height="30" shape-rendering="crispEdges" aria-hidden="true">${PXI[k]}</svg>`;
+
+  function panelHtml(room) {
     const p = P(),
-      h = HP(),
-      room = A.house.room(h),
-      rt = A.roomType(room.type),
-      out = !!rt.out;
+      h = HP();
+    const rt = room ? A.roomType(room.type) : null,
+      out = rt ? !!rt.out : false;
     const stockIds = Object.keys(h.stock).filter((k) => h.stock[k] > 0 && A.item(k));
-    const target = H.placing ? A.item(H.placing.id).kind : null;
-    const selObj = H.sel >= 0 ? room.placed[H.sel] : null;
-    const selIt = selObj && A.item(selObj.id);
-    const tabs = { meubles: 'Meubles', deco: out ? 'Sol' : 'Murs et sols', perso: 'Mon personnage', pieces: 'Pièces', stock: `Mes objets (${stockIds.reduce((s, k) => s + h.stock[k], 0)})` };
-    let panel = '';
     if (H.tab === 'meubles') {
       const items = A.CATALOG.filter((c) => !c.badge && (H.cat === 'tout' || c.cat === H.cat));
-      panel = `<div class="cats">${A.SHOPCATS.map(([k, v]) => `<button class="${H.cat === k ? 'on' : ''}" data-act="hcat" data-arg="${k}">${v}</button>`).join('')}</div>
-        <div class="shop">${items.map((c) => `<div class="item">${A.house.preview(c.id)}<b>${esc(c.name)}</b>${c.colors ? `<span class="small">${c.colors.length} couleurs</span>` : ''}<button class="btn sm" data-act="buy" data-arg="${c.id}" ${p.coins < c.price || (out && c.kind === 'wall') ? 'disabled' : ''}>${coinIcon} ${c.price}</button></div>`).join('')}</div>
-        ${out ? '<p class="small">Les objets muraux ne se posent pas dans le jardin.</p>' : ''}`;
-    } else if (H.tab === 'deco') {
+      return `<div class="cats">${A.SHOPCATS.map(([k, v]) => `<button class="${H.cat === k ? 'on' : ''}" data-act="hcat" data-arg="${k}">${v}</button>`).join('')}</div>
+        <div class="shop">${items.map((c) => `<div class="item">${A.px.itemPreview(c.id)}<b>${esc(c.name)}</b>${c.colors ? `<span class="small">${c.colors.length} couleurs</span>` : ''}<button class="btn sm" data-act="buy" data-arg="${c.id}" ${p.coins < c.price || (out && c.kind === 'wall') ? 'disabled' : ''}>${coinIcon} ${c.price}</button></div>`).join('')}</div>
+        ${out ? '<p class="small">Les objets muraux ne se posent pas dehors.</p>' : room ? '' : '<p class="small">Tes achats sont rangés dans « Mes objets » : pose-les depuis un de tes espaces.</p>'}`;
+    }
+    if (H.tab === 'deco' && room) {
       const floors = A.FLOORS.filter((f) => !!f.out === out);
       const look = (list, owned, cur, buyAct, setAct, sw) => list.map((w) => `<div class="item">${sw(w)}<b>${esc(w.name)}</b>${h[owned].includes(w.id) ? `<button class="btn sm ${cur === w.id ? 'ghost' : ''}" data-act="${setAct}" data-arg="${w.id}">${cur === w.id ? 'Choisi' : 'Choisir'}</button>` : `<button class="btn sm" data-act="${buyAct}" data-arg="${w.id}" ${p.coins < w.price ? 'disabled' : ''}>${coinIcon} ${w.price}</button>`}</div>`).join('');
-      panel = `${out ? '' : `<h3>Murs</h3><div class="shop sw">${look(A.WALLS, 'walls', room.wall, 'buywall', 'wall', (w) => `<span class="swatch" style="background:${w.stripes ? `repeating-linear-gradient(90deg,${w.a} 0 10px,${w.stripes} 10px 20px)` : w.bricks ? `repeating-linear-gradient(0deg,${w.a} 0 9px,#9c4f38 9px 11px)` : `linear-gradient(90deg,${w.a} 50%,${w.b} 50%)`}"></span>`)}</div>`}
+      return `${out ? '' : `<h3>Murs</h3><div class="shop sw">${look(A.WALLS, 'walls', room.wall, 'buywall', 'wall', (w) => `<span class="swatch" style="background:${w.stripes ? `repeating-linear-gradient(90deg,${w.a} 0 10px,${w.stripes} 10px 20px)` : w.bricks ? `repeating-linear-gradient(0deg,${w.a} 0 9px,#9c4f38 9px 11px)` : `linear-gradient(90deg,${w.a} 50%,${w.b} 50%)`}"></span>`)}</div>`}
       <h3>Sols</h3><div class="shop sw">${look(floors, 'floors', room.floor, 'buyfloor', 'floor', (f) => `<span class="swatch" style="background:repeating-linear-gradient(45deg,${f.a} 0 12px,${f.b} 12px 24px)"></span>`)}</div>`;
-    } else if (H.tab === 'perso') {
+    }
+    if (H.tab === 'perso') {
       const pe = h.perso;
-      panel = `<div class="perso"><div class="persoBig">${A.house.persoPreview(pe, 150)}</div><div class="persoOpts">
+      const wear = (list, owned, key, buyAct) => `<div class="shop">${list.map((x) => `<div class="item">${A.px.persoPreview({ ...pe, [key]: x.id })}<b>${esc(x.name)}</b>${h[owned].includes(x.id) ? `<button class="btn sm ${(pe[key] || list[0].id) === x.id ? 'ghost' : ''}" data-act="perso" data-arg="${key},${x.id}">${(pe[key] || list[0].id) === x.id ? 'Porté' : 'Mettre'}</button>` : `<button class="btn sm" data-act="${buyAct}" data-arg="${x.id}" ${p.coins < x.price ? 'disabled' : ''}>${coinIcon} ${x.price}</button>`}</div>`).join('')}</div>`;
+      return `<div class="perso"><div class="persoBig">${A.px.persoPreview(pe, 'pxprev persoL')}</div><div class="persoOpts">
         <h3>Peau</h3>${swatches('skin', A.PERSO.skin)}
         <h3>Cheveux</h3>${swatches('hair', A.PERSO.hair)}
         <div class="cats">${A.PERSO.styles.map(([k, v]) => `<button class="${pe.style === k ? 'on' : ''}" data-act="perso" data-arg="style,${k}">${v}</button>`).join('')}</div>
-        <h3>Haut</h3>${swatches('shirt', A.PERSO.shirt)}
-        <h3>Pantalon</h3>${swatches('pants', A.PERSO.pants)}</div></div>
-        <h3>Accessoires</h3><div class="shop">${A.PERSO.hats.map((x) => `<div class="item">${A.house.persoPreview({ ...pe, hat: x.id }, 80)}<b>${esc(x.name)}</b>${h.hats.includes(x.id) ? `<button class="btn sm ${pe.hat === x.id ? 'ghost' : ''}" data-act="perso" data-arg="hat,${x.id}">${pe.hat === x.id ? 'Porté' : 'Mettre'}</button>` : `<button class="btn sm" data-act="buyhat" data-arg="${x.id}" ${p.coins < x.price ? 'disabled' : ''}>${coinIcon} ${x.price}</button>`}</div>`).join('')}</div>`;
-    } else if (H.tab === 'pieces') {
-      panel = `<div class="shop rooms">${A.ROOMTYPES.map((r) => {
-        const idx = h.rooms.findIndex((x) => x.type === r.type);
-        return `<div class="item">${A.house.roomPreview(r.type)}<b>${esc(r.name)}</b>${idx >= 0 ? `<button class="btn sm ${idx === h.cur ? 'ghost' : ''}" data-act="hroom" data-arg="${idx}">${idx === h.cur ? 'Tu y es' : 'Y aller'}</button>` : `<button class="btn sm" data-act="buyroom" data-arg="${r.type}" ${p.coins < r.price ? 'disabled' : ''}>${coinIcon} ${r.price}</button>`}</div>`;
-      }).join('')}</div>`;
-    } else panel = stockIds.length ? `<div class="shop">${stockIds.map((k) => `<div class="item">${A.house.preview(k)}<b>${esc(A.item(k).name)}${h.stock[k] > 1 ? ' × ' + h.stock[k] : ''}</b><button class="btn sm" data-act="place" data-arg="${k}" ${out && A.item(k).kind === 'wall' ? 'disabled' : ''}>Placer</button></div>`).join('')}</div>` : '<p class="small">Tes objets achetés et pas encore placés apparaîtront ici.</p>';
-    const roomTabs = h.rooms.length > 1 ? `<div class="roomtabs">${h.rooms.map((r, i) => `<button class="${i === h.cur ? 'on' : ''}" data-act="hroom" data-arg="${i}">${esc(A.roomType(r.type).name)}</button>`).join('')}</div>` : '';
-    app.innerHTML = `${topbar('Ma maison')}<main class="house">
-      <section class="room ${H.placing ? 'placing' : ''}">
-        ${roomTabs}
-        <div class="roomsvg" id="room">${roomSVG()}</div>
-        <div class="rbar">${H.placing ? `<span>Touche ${target === 'wall' ? 'un mur' : 'le sol'} pour poser : <b>${esc(A.item(H.placing.id).name)}</b></span>${target === 'floor' ? '<button class="btn sm ghost" data-act="hrot">Tourner</button>' : ''}<button class="btn sm ghost" data-act="hcancel">Annuler</button>` : selObj ? `<span><b>${esc(selIt.name)}</b></span>${selIt.colors ? '<button class="btn sm" data-act="hcolor">Couleur</button>' : ''}${selIt.kind === 'floor' ? '<button class="btn sm" data-act="hturn">Tourner</button>' : ''}<button class="btn sm" data-act="hmove">Déplacer</button><button class="btn sm ghost" data-act="hstore">Ranger</button>` : '<span class="small">Touche le sol pour faire marcher ton personnage. Touche un objet pour le déplacer, le tourner ou changer sa couleur.</span>'}</div>
-      </section>
-      <section class="store">
-        <div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button class="${H.tab === k ? 'on' : ''}" data-act="htab" data-arg="${k}">${v}</button>`).join('')}</div>
-        ${panel}
-      </section>
-    </main>`;
-    $('#room').addEventListener('click', roomClick);
+        <h3>Couleur du haut</h3>${swatches('shirt', A.PERSO.shirt)}
+        <h3>Couleur du bas</h3>${swatches('pants', A.PERSO.pants)}
+        <h3>Chaussures</h3>${swatches('shoes', A.avatar.WARDROBE.shoes)}</div></div>
+        <h3>Hauts</h3>${wear(A.avatar.WARDROBE.tops, 'tops', 'top', 'buytop')}
+        <h3>Bas</h3>${wear(A.avatar.WARDROBE.bottoms, 'bottoms', 'bottom', 'buybot')}
+        <h3>Accessoires</h3>${wear(A.PERSO.hats, 'hats', 'hat', 'buyhat')}`;
+    }
+    if (H.tab === 'pieces') {
+      const others = Object.values(S.profiles).filter((o) => o.id !== p.id);
+      return `<div class="shop rooms">
+        <div class="item"><span class="liftic">${pxi('hall')}</span><b>Le hall</b><button class="btn sm ${H.view === 'hall' ? 'ghost' : ''}" data-act="hgo" data-arg="hall">${H.view === 'hall' ? 'Tu y es' : 'Y aller'}</button></div>
+        ${A.ROOMTYPES.map((r) => {
+          const idx = h.rooms.findIndex((x) => x.type === r.type);
+          const here = H.view === 'room' && idx === h.cur;
+          return `<div class="item">${A.px.roomThumb(r.type)}<b>${esc(r.name)}</b>${idx >= 0 ? `<button class="btn sm ${here ? 'ghost' : ''}" data-act="hroom" data-arg="${idx}">${here ? 'Tu y es' : 'Y aller'}</button>` : `<button class="btn sm" data-act="buyroom" data-arg="${r.type}" ${p.coins < r.price ? 'disabled' : ''}>${coinIcon} ${r.price}</button>`}</div>`;
+        }).join('')}
+        ${others.map((o) => `<div class="item">${A.px.persoPreview(persoOf(o))}<b>Chez ${esc(o.name)}</b><button class="btn sm" data-act="visit" data-arg="${o.id}">Visiter</button></div>`).join('')}
+      </div>`;
+    }
+    if (H.tab === 'stock')
+      return stockIds.length ? `<div class="shop">${stockIds.map((k) => `<div class="item">${A.px.itemPreview(k)}<b>${esc(A.item(k).name)}${h.stock[k] > 1 ? ' × ' + h.stock[k] : ''}</b><button class="btn sm" data-act="place" data-arg="${k}" ${!room || (out && A.item(k).kind === 'wall') ? 'disabled' : ''}>Placer</button></div>`).join('')}</div>${room ? '' : '<p class="small">Va dans un de tes espaces pour poser tes objets.</p>'}` : '<p class="small">Tes objets achetés et pas encore placés apparaîtront ici.</p>';
+    return '';
   }
-  function roomClick(e) {
-    const room = RM();
-    const hit = e.target.closest('[data-hit]'),
-      wh = e.target.closest('[data-wall]'),
-      obj = e.target.closest('[data-k]'),
-      tile = e.target.closest('[data-tile]'),
-      hero = e.target.closest('[data-hero]');
+  const TABS = { meubles: 'Boutique', deco: 'Murs et sols', perso: 'Garde-robe', pieces: 'Ascenseur', stock: 'Mes objets' };
+
+  function scrHotel() {
+    const p = P(),
+      h = HP();
+    if (H.view === 'visit' && !S.profiles[H.visit]) H.view = 'hall';
+    if (H.view !== 'room') {
+      H.sel = -1;
+      H.placing = null;
+      if (H.tab === 'deco') H.tab = null;
+    }
+    const room = H.view === 'room' ? A.house.room(h) : null;
+    const nStock = Object.keys(h.stock).reduce((s, k) => s + (A.item(k) && h.stock[k] > 0 ? h.stock[k] : 0), 0);
+    const selObj = room && H.sel >= 0 ? room.placed[H.sel] : null;
+    const selIt = selObj && A.item(selObj.id);
+    let ctx = '';
+    if (H.placing) {
+      const kind = A.item(H.placing.id).kind;
+      ctx = `<span>${kind === 'wall' ? 'Touche un mur' : 'Touche le sol'}</span>${kind === 'floor' ? '<button class="btn sm" data-act="hrot">Tourner</button>' : ''}<button class="btn sm ghost" data-act="hcancel">Annuler</button>`;
+    } else if (selObj) ctx = `<b>${esc(selIt.name)}</b>${selIt.colors ? '<button class="btn sm" data-act="hcolor">Couleur</button>' : ''}${selIt.kind === 'floor' ? '<button class="btn sm" data-act="hturn">Tourner</button>' : ''}<button class="btn sm" data-act="hmove">Déplacer</button><button class="btn sm ghost" data-act="hstore">Ranger</button><button class="btn sm ghost" data-act="hdesel">OK</button>`;
+    const place = H.view === 'hall' ? 'Hall' : H.view === 'visit' ? 'Chez ' + S.profiles[H.visit].name : A.roomType(room.type).name;
+    const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock']];
+    app.innerHTML = `<main class="hotel ${H.tab ? 'open' : ''}">
+      <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace">${esc(place)}</span><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b></span></header>
+      <div class="hbody"><div class="hstage"><div id="room"></div>${ctx ? `<div class="hctx">${ctx}</div>` : ''}</div>
+      ${H.tab ? `<section class="hsheet"><div class="hsh"><h2>${TABS[H.tab]}</h2><button class="hclose" data-act="htab" data-arg="${H.tab}" aria-label="Fermer">✕</button></div>${panelHtml(room)}</section>` : ''}</div>
+      <nav class="hdock">${dock.map(([ic, lab, act, arg]) => `<button class="${(act === 'htab' && H.tab === arg) || (act === 'hgo' && H.view === 'hall' && !H.tab) ? 'on' : ''}" data-act="${act}" data-arg="${arg}">${pxi(ic)}<span>${lab}${ic === 'stock' && nStock ? ` <i>${nStock}</i>` : ''}</span></button>`).join('')}</nav>
+    </main>`;
+    if (H.view === 'hall') mountHall();
+    else if (H.view === 'visit') mountVisit();
+    else mountRoom();
+    A.px.hydrate(app);
+  }
+  const scrHouse = () => scrHotel();
+  const stageH = () => {
+    const st = $('.hstage');
+    return st ? st.clientHeight - 6 : window.innerHeight * 0.6;
+  };
+
+  function mountRoom() {
+    const h = HP(),
+      room = A.house.room(h),
+      hero = heroOf(h);
+    H.sc = A.px.mount($('#room'), A.px.roomDef(room, [hero]), {
+      selFn: () => H.sel,
+      ghost: (e) => H.placing && H.placing.from === e.idx,
+      maxH: stageH,
+      overlay: (sc) => {
+        if (!H.placing) return;
+        const it = A.item(H.placing.id);
+        if (it.kind !== 'floor') return;
+        const b = A.house.blocked(room);
+        for (let x = 0; x < A.house.N; x++) for (let y = 0; y < A.house.N; y++) if (it.flat || !b.has(x + ',' + y)) sc.markTiles({ x, y, w: 1, d: 1 }, 'rgba(255,255,255,.45)');
+      },
+      onHit: roomHit,
+    });
+  }
+  function roomHit(hit, px, py) {
+    const room = RM(),
+      sc = H.sc,
+      N = A.house.N;
     if (H.placing) {
       const it = A.item(H.placing.id);
-      if (hit && it.kind === 'floor') {
-        const [x, y] = hit.dataset.hit.split(',').map(Number);
+      if (it.kind === 'floor') {
+        const [x, y] = sc.tileAt(px, py);
+        if (x < 0 || y < 0 || x >= N || y >= N) return toast('Touche le sol de la pièce');
         if (!A.house.canPlace(room, it.id, x, y, H.placing.r, H.placing.from ?? -1)) return toast('Pas assez de place ici');
         commitPlace({ id: it.id, x, y, r: H.placing.r, ...(H.placing.c ? { c: H.placing.c } : {}) });
-      } else if (wh && it.kind === 'wall') {
-        const [side, s] = wh.dataset.wall.split(',');
-        if (!A.house.canPlaceWall(room, side, Number(s), H.placing.from ?? -1)) return toast('Il y a déjà quelque chose ici');
-        commitPlace({ id: it.id, side, s: Number(s), ...(H.placing.c ? { c: H.placing.c } : {}) });
+      } else {
+        if (!hit || hit.type !== 'wall') return toast('Touche un mur pour accrocher l’objet');
+        const s = Math.floor(hit.a);
+        if (hit.side === 'R' && s >= N - 3) return toast('Il y a la fenêtre ici');
+        if (!A.house.canPlaceWall(room, hit.side, s, H.placing.from ?? -1)) return toast('Il y a déjà quelque chose ici');
+        commitPlace({ id: it.id, side: hit.side, s, ...(H.placing.c ? { c: H.placing.c } : {}) });
       }
       return;
     }
-    if (hero) return heroHello();
-    if (obj) {
-      H.sel = Number(obj.dataset.k) === H.sel ? -1 : Number(obj.dataset.k);
-      return scrHouse();
+    if (!hit) return;
+    const hero = sc.actors[0];
+    if (hit.type === 'actor') return sc.emote(hero);
+    if (hit.type === 'item') {
+      H.sel = hit.idx === H.sel ? -1 : hit.idx;
+      return scrHotel();
     }
-    if (tile) {
-      const [x, y] = tile.dataset.tile.split(',').map(Number);
+    if (hit.type === 'wall') {
+      const s = Math.floor(hit.a);
+      const k = room.placed.findIndex((o) => A.item(o.id) && A.item(o.id).kind === 'wall' && o.side === hit.side && o.s === s);
+      if (k >= 0) {
+        H.sel = k === H.sel ? -1 : k;
+        return scrHotel();
+      }
+      return;
+    }
+    if (hit.type === 'tile') {
       if (H.sel >= 0) {
         H.sel = -1;
-        scrHouse();
+        scrHotel();
       }
-      walkTo(x, y);
+      if (!H.sc.walkTo(H.sc.actors[0], hit.x, hit.y)) H.sc.emote(H.sc.actors[0], 'zut');
     }
   }
-  const HELLO = ['Salut !', 'Coucou !', 'Trop bien ici !', 'On joue ?', 'J’adore ma maison !', 'Youpi !'];
-  function heroHello() {
-    const hp = heroOf(HP());
-    if (hp.walking) return;
-    H.bubble = HELLO[Math.floor(Math.random() * HELLO.length)];
-    const t0 = performance.now();
-    const step = (t) => {
-      const el = $('#hero');
-      if (!el) return;
-      const k = (t - t0) / 450;
-      hp.jump = k < 1 ? Math.sin(k * Math.PI) * 14 : 0;
-      el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, 0, { jump: hp.jump, bubble: H.bubble });
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-    clearTimeout(H.bubbleT);
-    H.bubbleT = setTimeout(() => {
-      H.bubble = '';
-      const el = $('#hero');
-      if (el && !hp.walking) el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, 0);
-    }, 1800);
+
+  /* ----- Visite chez le frère ----- */
+  function mountVisit() {
+    const o = S.profiles[H.visit];
+    const oh = A.house.norm(o.house || A.house.newHouse());
+    H.vcur = Math.min(H.vcur, oh.rooms.length - 1);
+    const room = oh.rooms[H.vcur];
+    const b = A.house.blocked(room);
+    const [x1, y1] = A.house.spawn(room);
+    let x2 = x1,
+      y2 = y1;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [2, 0], [0, 2]]) {
+      const nx = x1 + dx,
+        ny = y1 + dy;
+      if (nx >= 0 && ny >= 0 && nx < A.house.N && ny < A.house.N && !b.has(nx + ',' + ny)) {
+        x2 = nx;
+        y2 = ny;
+        break;
+      }
+    }
+    const host = fresh({ fx: x1, fy: y1, dir: 0, perso: oh.perso, host: true });
+    const me = fresh({ fx: x2, fy: y2, dir: 1, perso: HP().perso });
+    const sc = (H.sc = A.px.mount($('#room'), A.px.roomDef(room, [me, host]), {
+      maxH: stageH,
+      onHit: (hit) => {
+        if (!hit) return;
+        if (hit.type === 'actor') return sc.emote(hit.a);
+        const t = hit.type === 'tile' ? [hit.x, hit.y] : hit.tile;
+        if (t) sc.walkTo(me, t[0], t[1]);
+      },
+    }));
+    if (oh.rooms.length > 1) {
+      const nav = document.createElement('div');
+      nav.className = 'hrooms';
+      nav.innerHTML = oh.rooms.map((r, i) => `<button class="${i === H.vcur ? 'on' : ''}" data-act="vroom" data-arg="${i}">${esc(A.roomType(r.type).name)}</button>`).join('');
+      $('.hstage').appendChild(nav);
+    }
+    setTimeout(() => sc.emote(host, 'coeur', 2200), 300);
   }
-  function walkTo(x, y) {
-    const h = HP(),
-      room = A.house.room(h),
-      hp = heroOf(h);
-    const path = A.house.path(room, [hp.x, hp.y], [x, y]);
-    if (!path) return toast('Ton personnage ne peut pas aller là');
-    if (path.length < 2) return heroHello();
-    const id = ++H.anim;
-    hp.walking = true;
-    let i = 0,
-      t0 = performance.now();
-    const SEG = 260; // ms par case
-    const startSeg = () => {
-      const [a, b] = [path[i], path[i + 1]];
-      const dx = b[0] - a[0],
-        dy = b[1] - a[1];
-      hp.dir = dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
-      hp.depth = a[0] + a[1] >= b[0] + b[1] ? a : b;
-      hp.fx = a[0];
-      hp.fy = a[1];
-      drawRoom();
-    };
-    startSeg();
-    const step = (t) => {
-      if (id !== H.anim || !$('#hero')) {
-        hp.walking = false;
-        return;
-      }
-      let k = (t - t0) / SEG;
-      while (k >= 1 && i < path.length - 1) {
-        i++;
-        t0 += SEG;
-        k = (t - t0) / SEG;
-        hp.x = path[i][0];
-        hp.y = path[i][1];
-        if (i < path.length - 1) startSeg();
-      }
-      if (i >= path.length - 1) {
-        hp.fx = hp.x;
-        hp.fy = hp.y;
-        hp.depth = null;
-        hp.walking = false;
-        hp.ph = 0;
-        drawRoom();
-        return;
-      }
-      const a = path[i],
-        b = path[i + 1];
-      hp.fx = a[0] + (b[0] - a[0]) * k;
-      hp.fy = a[1] + (b[1] - a[1]) * k;
-      hp.ph = (i + k) / 2;
-      const el = $('#hero');
-      const [sx, sy] = A.house.heroScreen(hp.fx, hp.fy);
-      el.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`);
-      el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, hp.ph, { bubble: H.bubble });
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+  ACT.visit = (id) => {
+    H.view = 'visit';
+    H.visit = id;
+    H.vcur = 0;
+    H.tab = null;
+    go(scrHotel);
+  };
+  ACT.vroom = (i) => {
+    H.vcur = Number(i);
+    scrHotel();
+  };
+
+  /* ----- Le hall ----- */
+  function hallActors() {
+    const p = P(),
+      h = HP();
+    const pos = H.hallPos[p.id] || (H.hallPos[p.id] = { fx: 5, fy: 5, dir: 0 });
+    const me = fresh(Object.assign(pos, { perso: h.perso }));
+    const spotsXY = [[8, 5], [2, 8], [9, 6]];
+    const others = Object.values(S.profiles)
+      .filter((o) => o.id !== p.id)
+      .slice(0, 3)
+      .map((o, i) => fresh({ fx: spotsXY[i][0], fy: spotsXY[i][1], dir: 1, perso: persoOf(o), other: o.id }));
+    return [me, ...others];
   }
+  // portraits des enfants sur leurs portes
+  const plates = (def) => (sc, ctx) => {
+    const k = A.house._k;
+    for (const sp of def.spots) {
+      if (!sp.owner || !S.profiles[sp.owner]) continue;
+      const e = A.avatar.sprite(persoOf(S.profiles[sp.owner]), 0, 0);
+      const [x, y] = k.P(...sp.plate);
+      ctx.drawImage(e.cv, 5, 6, 20, 20, (Math.round(x) - 10 - sc.cx0) * sc.S, (Math.round(y) - 9 - sc.cy0) * sc.S, 20 * sc.S, 20 * sc.S);
+    }
+  };
+  function mountHall() {
+    const actors = hallActors(),
+      me = actors[0];
+    const def = A.hotel.hallDef({ actors, owners: owners() });
+    const sc = (H.sc = A.px.mount($('#room'), def, {
+      maxH: stageH,
+      overlay: plates(def),
+      onHit: (hit) => {
+        if (!hit) return;
+        if (hit.type === 'actor') {
+          if (!hit.a.other) return sc.emote(me);
+          const o = hit.a;
+          sc.emote(o, 'coeur', 1400);
+          return walkNear(o.fx, o.fy, () => setTimeout(() => ACT.visit(o.other), 300));
+        }
+        if (hit.type === 'prop' && hit.pr.spot === 'desk') return sc.emote(me, 'note');
+        if (hit.type === 'wall') {
+          const sp = def.spots.find((s) => s.wall && s.wall[0] === hit.side && hit.a >= s.wall[1] && hit.a <= s.wall[2]);
+          if (sp) return spot(sp);
+          return;
+        }
+        const t = hit.type === 'tile' ? [hit.x, hit.y] : hit.tile;
+        if (t) sc.walkTo(me, t[0], t[1]);
+      },
+    }));
+    function walkNear(x, y, then) {
+      for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, 1]]) if (sc.walkTo(me, x + dx, y + dy, then)) return;
+      then();
+    }
+    function spot(sp) {
+      if (sp.id === 'lift') return walkNear(1, 0, () => setTimeout(() => ACT.htab('pieces'), 150));
+      if (sp.id.startsWith('door:')) {
+        if (!sp.owner) return walkNear(sp.tile[0], sp.tile[1], () => sc.emote(me, 'zut'));
+        return walkNear(sp.tile[0], sp.tile[1], () =>
+          setTimeout(() => {
+            if (sp.owner === P().id) {
+              HP().cur = 0;
+              H.view = 'room';
+              scrHotel();
+            } else ACT.visit(sp.owner);
+          }, 200)
+        );
+      }
+    }
+  }
+  // vignette du hall pour l'accueil des exercices
+  function mountHallMini() {
+    const el = $('#hallmini');
+    if (!el) return;
+    const def = A.hotel.hallDef({ actors: hallActors(), owners: owners() });
+    A.px.mount(el, def, { maxH: () => 330, overlay: plates(def) });
+  }
+  ACT.hotel = () => {
+    H.view = 'hall';
+    H.tab = null;
+    go(scrHotel);
+  };
+  ACT.house = ACT.hotel;
+  ACT.hgo = (v) => {
+    H.view = v;
+    H.tab = null;
+    scrHotel();
+  };
+  ACT.hdesel = () => {
+    H.sel = -1;
+    scrHotel();
+  };
   function commitPlace(obj) {
     const h = HP(),
       room = A.house.room(h);
@@ -1537,8 +1676,9 @@
     scrHouse();
   }
   ACT.htab = (k) => {
-    H.tab = k;
-    scrHouse();
+    H.tab = H.tab === k ? null : k;
+    if (k === 'meubles' && H.view === 'room' && A.hotel.ROOMCAT && H.cat === 'tout') H.cat = A.hotel.ROOMCAT[RM().type] || 'tout';
+    scrHotel();
   };
   ACT.hcat = (k) => {
     H.cat = k;
@@ -1552,14 +1692,19 @@
     p.ledger.push({ d: today(), n: -it.price, why: 'achat ' + it.name });
     HP().stock[id] = (HP().stock[id] || 0) + 1;
     save();
+    if (H.view !== 'room' || (A.roomType(RM().type).out && it.kind === 'wall')) {
+      toast(it.name + ' acheté ! Il t’attend dans « Mes objets ».');
+      return scrHotel();
+    }
     toast(it.name + ' acheté ! Choisis où le poser.');
     ACT.place(id);
   };
   ACT.place = (id) => {
+    if (H.view !== 'room') return;
     H.placing = { id, r: 0 };
     H.sel = -1;
-    scrHouse();
-    $('#room').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    H.tab = null;
+    scrHotel();
   };
   ACT.hrot = () => {
     H.placing.r = H.placing.r ? 0 : 1;
@@ -1605,9 +1750,10 @@
   };
   ACT.hroom = (i) => {
     HP().cur = Number(i);
+    H.view = 'room';
+    H.tab = null;
     H.sel = -1;
     H.placing = null;
-    H.anim++;
     save();
     scrHouse();
   };
@@ -1622,8 +1768,9 @@
     if (!h.walls.includes(rt.wall)) h.walls.push(rt.wall);
     if (!h.floors.includes(rt.floor)) h.floors.push(rt.floor);
     h.cur = h.rooms.length - 1;
+    H.view = 'room';
     H.tab = 'meubles';
-    H.cat = rt.type === 'jardin' ? 'jardin' : rt.type === 'cuisine' ? 'cuisine' : rt.type === 'salon' ? 'salon' : rt.type === 'jeux' ? 'jeux' : 'tout';
+    H.cat = (A.hotel.ROOMCAT && A.hotel.ROOMCAT[rt.type]) || 'tout';
     save();
     toast(rt.name + ' débloqué !');
     scrHouse();
@@ -1655,10 +1802,25 @@
   ACT.perso = (arg) => {
     const [k, v] = arg.split(',');
     const pe = HP().perso;
-    pe[k] = k === 'style' || k === 'hat' ? v : Number(v);
+    pe[k] = ['style', 'hat', 'top', 'bottom'].includes(k) ? v : Number(v);
     save();
     scrHouse();
   };
+  const buyWear = (list, owned, key) => (id) => {
+    const p = P(),
+      h = HP(),
+      x = list.find((y) => y.id === id);
+    if (!x || p.coins < x.price || h[owned].includes(id)) return;
+    p.coins -= x.price;
+    p.ledger.push({ d: today(), n: -x.price, why: 'achat ' + x.name });
+    h[owned].push(id);
+    h.perso[key] = id;
+    save();
+    toast(x.name + ' acheté !');
+    scrHotel();
+  };
+  ACT.buytop = buyWear(A.avatar.WARDROBE.tops, 'tops', 'top');
+  ACT.buybot = buyWear(A.avatar.WARDROBE.bottoms, 'bottoms', 'bottom');
   ACT.buyhat = (id) => {
     const p = P(),
       h = HP(),
@@ -1950,5 +2112,5 @@
   });
   for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
   ACT.who();
-  g.__app = { S, go, scrHome, ACT, get Q() { return Q; } };
+  g.__app = { S, go, scrHome, scrHotel, ACT, get H() { return H; }, get Q() { return Q; } };
 })(window);
