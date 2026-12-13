@@ -235,13 +235,15 @@
       if (opts.maxScale) S = Math.min(S, Math.round(opts.maxScale * dpr));
       sc.dpr = dpr;
       sc.zoomed = !!(opts.zoom && opts.zoom());
-      if (sc.zoomed && opts.maxH) {
-        // caméra : la scène remplit la zone et suit le personnage
+      if (opts.zoom && opts.maxH) {
+        // caméra : la scène remplit toute la zone (bord à bord) et suit le personnage
         const vw = avail,
           vh = availH;
-        S = Math.max(S + 1, Math.floor((vh * dpr) / 290));
-        sc.vw = Math.floor((vw * dpr) / S);
-        sc.vh = Math.floor((vh * dpr) / S);
+        const cover = Math.max(S, Math.ceil(((vw * dpr) / W) * 2) / 2, Math.ceil(((vh * dpr) / Hh) * 2) / 2);
+        S = sc.zoomed ? Math.max(cover + 1, Math.floor((vh * dpr) / 290)) : cover;
+        sc.vw = Math.ceil((vw * dpr) / S);
+        sc.vh = Math.ceil((vh * dpr) / S);
+        sc.cam = true;
         sc.S = S;
         cv.width = sc.vw * S;
         cv.height = sc.vh * S;
@@ -249,6 +251,7 @@
         cv.style.height = (sc.vh * S) / dpr + 'px';
         host.style.width = cv.style.width;
       } else {
+        sc.cam = false;
         sc.S = S;
         sc.ox = cx0;
         sc.oy = cy0;
@@ -262,7 +265,7 @@
     }
     // position de la caméra (coin haut gauche, repère des dessins)
     function camera() {
-      if (!sc.zoomed) return;
+      if (!sc.cam) return;
       const a = sc.actors[0];
       let fx = cx0 + W / 2,
         fy = cy0 + Hh / 2;
