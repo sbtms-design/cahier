@@ -203,6 +203,8 @@
     { id: 'grammairien', name: 'Grammairien', desc: 'Nature des mots et sujet du verbe à 2 étoiles', test: () => NS('FG1').stars >= 2 && NS('FG2').stars >= 2 },
     { id: 'conjugueur', name: 'As de la conjugaison', desc: 'Présent, imparfait et futur à 2 étoiles', test: () => NS('FC1').stars >= 2 && NS('FC2').stars >= 2 },
   ];
+  // badges apportés par les autres matières (anglais…) : test(p, NS)
+  for (const b of A.BADGES_EXTRA || []) if (!BADGES.some((x) => x.id === b.id)) BADGES.push({ ...b, test: (p) => b.test(p, NS) });
   const checkBadges = () => {
     const p = P();
     const got = [];
@@ -598,7 +600,7 @@
       input = `<div class="posedIn">${A.posedHTML(q.a, q.b, q.op || '−', undefined, L2)}<div class="pr res"><span class="pc sign"></span>${Array.from({ length: L2 }, (_, i) => `<span class="pc box" data-f="${i}"></span>`).join('')}</div></div>${numPad}`;
       focus = L2 - 1;
       resp = Array(L2).fill('');
-    } else if (q.form === 'qcm') input = `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-c="${i}">${esc(c)}</button>`).join('')}</div>`;
+    } else if (q.form === 'qcm') input = `<div class="choices${q.bigChoices ? ' big' : ''}">${q.choices.map((c, i) => `<button class="choice" data-c="${i}">${esc(c)}</button>`).join('')}</div>`;
     else if (q.form === 'clockset')
       input = `<div class="setc">${A.svgClock(Math.floor(q.start / 60), q.start % 60, { size: 260, id: 'sc', set: true })}<div class="setb"><button data-h="-1">Heure −</button><button data-m="-${q.snap}">− ${q.snap} min</button><button data-m="${q.snap}">+ ${q.snap} min</button><button data-h="1">Heure +</button></div></div>`;
     else if (q.form === 'dictee') {
@@ -610,7 +612,7 @@
         q.form === 'dictee'
           ? `<textarea class="tin dict" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Écris la phrase ici"></textarea>`
           : `<input class="tin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse">`;
-      input = `${q.form === 'dictee' ? `<div class="dbtns"><button class="btn" type="button" data-play="1">Écouter la phrase</button><button class="btn ghost" type="button" data-play="2">Lentement, morceau par morceau</button></div><p class="small">Commence par une majuscule et termine par un point. Relis-toi trois fois avant de valider.</p>` : ''}${field}${accents}`;
+      input = `${q.form === 'dictee' ? `<div class="dbtns"><button class="btn" type="button" data-play="1">Écouter la phrase</button><button class="btn ghost" type="button" data-play="2">Lentement, morceau par morceau</button></div><p class="small">Commence par une majuscule et termine par un point. Relis-toi trois fois avant de valider.</p>` : ''}${field}${q.lang === 'en' ? '' : accents}`;
     } else if (q.form === 'pick') {
       input = `<div class="toks">${q.toks.map((w, i) => (q.clickable[i] ? `<button class="tok" data-t="${i}">${esc(w)}</button>` : `<span class="tokp">${esc(w)}</span>`)).join('')}</div>`;
     } else if (q.form === 'gaps') {
@@ -628,6 +630,7 @@
       <div class="qact"><button class="btn" data-ok>Valider</button></div>
     </div>`;
     if (p.set.autoRead) q.form === 'dictee' ? A.speakRaw(q.dict, 0.85) : A.speak(sayText);
+    else if (q.listen) setTimeout(() => A.speak(sayText), 300); // questions d'écoute (anglais) : on fait entendre d'office
 
     const draw = () => {
       // grands nombres affichés par classes de 3 chiffres (12 345 678)
@@ -991,7 +994,7 @@
     if (plan.needLesson) ACT.lesson(plan.focus, null, null, start);
     else start();
   };
-  // La séance du jour alterne les matières : maths, puis français, puis maths…
+  // La séance du jour alterne les matières : maths, puis français, puis anglais, puis maths…
   function seanceSubject(adv) {
     const subs = ACTIVE().map((s) => s.id);
     const last = P().seanceSubj;
