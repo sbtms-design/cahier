@@ -1,0 +1,1954 @@
+/* Application : profils, carte, leçons, entraînement, tests, séance du jour, récompenses, maison, tableau de bord, vue parent. */
+(function (g) {
+  const A = g.A;
+  const { esc, today, addDays, daysBetween } = A;
+  const $ = (s, r = document) => r.querySelector(s);
+  const nb = (t) => String(t).replace(/ ([×−+=:]|h|min|€|c|s) /g, '\u00a0$1\u00a0').replace(/(\d) (h|min|€|c|s)\b/g, '$1\u00a0$2');
+  const app = $('#app');
+
+  /* ===================== Stockage local (+ sauvegarde optionnelle) ===================== */
+  const KEY = 'appli-garcons.v1';
+  let S = { current: null, code: '1234', profiles: {} };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) S = Object.assign(S, JSON.parse(raw));
+  } catch (e) {}
+  try {
+    navigator.storage && navigator.storage.persist && navigator.storage.persist();
+  } catch (e) {}
+  let dirty = false;
+  const lastJson = {};
+  const bodyOf = (p) => JSON.stringify({ ...p, updated: 0 });
+  const save = () => {
+    // la date de mise à jour ne change que si la progression a vraiment changé
+    const p = P();
+    if (p) {
+      const j = bodyOf(p);
+      if (lastJson[p.id] !== undefined && lastJson[p.id] !== j) p.updated = Date.now();
+      if (lastJson[p.id] !== j) dirty = true;
+      lastJson[p.id] = j;
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(S));
+    } catch (e) {}
+    scheduleCloud();
+  };
+  const P = () => S.profiles[S.current];
+
+  // Sauvegarde dans le compte (capacité « db » de l'artifact), si elle est disponible.
+  let db = null,
+    cloudState = 'indisponible',
+    cloudTimer = null;
+  const dbReady = (async () => {
+    try {
+      if (g.claude && g.claude.use) {
+        db = await g.claude.use('db');
+        cloudState = db ? 'prête' : 'indisponible';
+        if (db && P()) scheduleCloud();
+      }
+    } catch (e) {
+      db = null;
+    }
+    return db;
+  })();
+  const waitDb = (ms) => Promise.race([dbReady, new Promise((r) => setTimeout(() => r(null), ms))]);
+  function scheduleCloud() {
+    if (!db || !P()) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(cloudSave, 6000);
+  }
+  async function cloudSave() {
+    if (!db || !P() || !dirty) return;
+    const p = P();
+    try {
+      await db.doc('sauvegardes/' + p.id).set({ data: JSON.stringify(p), at: new Date().toISOString(), pid: p.id, preset: p.preset, name: p.name, avatar: p.avatar, updated: p.updated || 0 });
+      dirty = false;
+      cloudState = 'sauvegardé à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      cloudState = 'échec, nouvel essai plus tard';
+    }
+  }
+  async function cloudGet(id) {
+    await waitDb(8000);
+    if (!db) return null;
+    try {
+      const snap = await Promise.race([db.doc('sauvegardes/' + id).get(), new Promise((_, rej) => setTimeout(() => rej('délai'), 10000))]);
+      return snap && snap.exists ? snap.data() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* ===================== Profils ===================== */
+  const PRESETS = {
+    cadet: { label: 'Rythme court', who: 'Séances de 3 minutes, consignes lues, retours animés', cls: 'CE2', set: { seance: 3, autoRead: true, defi: 0.1, fx: 'anime', express: false, coinScale: 1 } },
+    aine: { label: 'Aller plus loin', who: 'Séances de 5 minutes, défis fréquents, test express proposé', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.3, fx: 'sobre', express: true, coinScale: 1 } },
+    test: { label: 'Profil test', who: 'Pour essayer l’appli sans toucher aux profils des garçons', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.2, fx: 'anime', express: true, coinScale: 1 } },
+  };
+  const AVATARS = ['renard', 'hibou', 'robot', 'chat', 'ours', 'dragon'];
+  const avatarSVG = (a, size = 44) => {
+    const F = {
+      renard: `<circle cx="32" cy="34" r="22" fill="#f08a3c"/><path d="M12 14 L22 26 L14 30Z M52 14 L42 26 L50 30Z" fill="#c9602a"/><path d="M18 40 Q32 60 46 40 Q32 46 18 40Z" fill="#fff"/><circle cx="25" cy="32" r="3" fill="#222"/><circle cx="39" cy="32" r="3" fill="#222"/><circle cx="32" cy="45" r="3" fill="#222"/>`,
+      hibou: `<circle cx="32" cy="34" r="22" fill="#8a6a4a"/><circle cx="24" cy="30" r="8" fill="#fff"/><circle cx="40" cy="30" r="8" fill="#fff"/><circle cx="24" cy="30" r="4" fill="#222"/><circle cx="40" cy="30" r="4" fill="#222"/><path d="M29 38 L35 38 L32 44Z" fill="#f4b400"/><path d="M14 16 L22 22 M50 16 L42 22" stroke="#5e4630" stroke-width="5" stroke-linecap="round"/>`,
+      robot: `<rect x="12" y="16" width="40" height="36" rx="8" fill="#7aa6c9"/><rect x="18" y="24" width="28" height="14" rx="5" fill="#1d2b36"/><circle cx="26" cy="31" r="3.5" fill="#6ff0c8"/><circle cx="38" cy="31" r="3.5" fill="#6ff0c8"/><rect x="24" y="43" width="16" height="4" rx="2" fill="#1d2b36"/><line x1="32" y1="16" x2="32" y2="8" stroke="#7aa6c9" stroke-width="3"/><circle cx="32" cy="7" r="3.5" fill="#ff6b4a"/>`,
+      chat: `<circle cx="32" cy="35" r="21" fill="#9aa3a6"/><path d="M13 12 L24 22 L14 28Z M51 12 L40 22 L50 28Z" fill="#9aa3a6"/><circle cx="25" cy="33" r="3" fill="#222"/><circle cx="39" cy="33" r="3" fill="#222"/><path d="M29 41 L35 41 L32 44Z" fill="#ff8fa3"/><path d="M14 40 L24 41 M14 45 L24 43 M50 40 L40 41 M50 45 L40 43" stroke="#555" stroke-width="1.5"/>`,
+      ours: `<circle cx="16" cy="18" r="8" fill="#8a5a3c"/><circle cx="48" cy="18" r="8" fill="#8a5a3c"/><circle cx="32" cy="35" r="22" fill="#a8754f"/><ellipse cx="32" cy="43" rx="10" ry="8" fill="#e0c09a"/><circle cx="25" cy="31" r="3" fill="#222"/><circle cx="39" cy="31" r="3" fill="#222"/><circle cx="32" cy="40" r="3.5" fill="#222"/>`,
+      dragon: `<circle cx="32" cy="35" r="21" fill="#4fae7a"/><path d="M18 16 L22 26 L14 24Z M46 16 L42 26 L50 24Z" fill="#f4b400"/><ellipse cx="32" cy="44" rx="11" ry="7" fill="#8fd6a8"/><circle cx="24" cy="31" r="4" fill="#fff"/><circle cx="40" cy="31" r="4" fill="#fff"/><circle cx="24" cy="31" r="2" fill="#222"/><circle cx="40" cy="31" r="2" fill="#222"/><circle cx="28" cy="44" r="1.5" fill="#2d6b49"/><circle cx="36" cy="44" r="1.5" fill="#2d6b49"/>`,
+    };
+    return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" class="av" aria-hidden="true">${F[a] || F.renard}</svg>`;
+  };
+  const newProfile = (id, preset, name, avatar) => ({
+    v: 1, id, preset, name, avatar, cls: PRESETS[preset].cls, created: today(), updated: Date.now(), set: { ...PRESETS[preset].set },
+    coins: 0, notions: {}, attempts: [], errors: {}, seen: [], badges: {}, ledger: [], days: {}, train: { day: null, n: 0 },
+    house: A.house.newHouse(), plusRead: 0, defiOk: 0, flags: {}, starLog: [], stats: {},
+  });
+  const NS = (code) => {
+    const p = P();
+    return (p.notions[code] = p.notions[code] || { lesson: null, ver: 0, plus: false, tier: 1, stars: 0, best: 0, fails: 0, tests: 0, passes: 0, next: null, step: 0, coinDay: null, series: 0, scores: [], firstFail: null });
+  };
+  const seenSet = () => new Set(P().seen);
+  const markSeen = (fp) => {
+    const p = P();
+    p.seen.push(fp);
+    if (p.seen.length > 4000) p.seen.splice(0, p.seen.length - 4000);
+  };
+
+  /* ===================== Règles de progression ===================== */
+  const maths = A.subject('maths');
+  const ACTIVE = () => A.SUBJECTS.filter((s) => s.active && s.notions);
+  const ALLN = () => ACTIVE().flatMap((s) => s.notions);
+  const subjOf = (code) => A.SUBJECTS.find((s) => (s.notions || []).some((n) => n.code === code)) || maths;
+  let CUR = 'maths'; // matière affichée (carte, tableau de bord)
+  const sizeOf = (code, k, def) => {
+    const n = A.notion(code);
+    return n && n.sizes && n.sizes[k] !== undefined ? n.sizes[k] : def;
+  };
+  const inProto = (c) => !!A.notion(c);
+  const prereqOK = (n) => n.prereq.filter(inProto).every((c) => NS(c).stars >= 1);
+  const missingPrereq = (n) => n.prereq.filter(inProto).filter((c) => NS(c).stars < 1);
+  const stateOf = (n) => {
+    const s = NS(n.code);
+    // une notion déjà commencée n'est jamais reverrouillée, même si un nouveau prérequis apparaît
+    if (!prereqOK(n) && !(s.stars || s.lesson || s.tests || s.series)) return 'locked';
+    if (s.stars >= 1 && s.next && s.next <= today()) return 'review';
+    if (s.stars >= 1) return 'mastered';
+    if (s.lesson || s.tests || s.series) return 'progress';
+    return 'new';
+  };
+  const REVIEW_DAYS = [2, 7, 21, 60];
+  const addCoins = (n, why) => {
+    const p = P();
+    if (!n) return 0;
+    p.coins += n;
+    p.ledger.push({ d: today(), n, why });
+    if (p.ledger.length > 500) p.ledger.splice(0, p.ledger.length - 500);
+    return n;
+  };
+  const trainCoin = () => {
+    const p = P();
+    if (p.train.day !== today()) p.train = { day: today(), n: 0 };
+    if (p.train.n >= 50) return 0;
+    p.train.n++;
+    return addCoins(1, 'entraînement');
+  };
+  const addTime = (sec) => {
+    const p = P();
+    const d = today();
+    p.days[d] = (p.days[d] || 0) + Math.max(0, Math.min(sec, 90));
+  };
+  const streakInfo = () => {
+    const days = Object.keys(P().days).filter((d) => P().days[d] > 0).sort();
+    let best = 0,
+      cur = 0,
+      prev = null;
+    for (const d of days) {
+      cur = prev && daysBetween(prev, d) === 1 ? cur + 1 : 1;
+      best = Math.max(best, cur);
+      prev = d;
+    }
+    const last = days[days.length - 1];
+    const current = last && daysBetween(last, today()) <= 1 ? cur : 0;
+    return { best, current };
+  };
+  const logErr = (q, err) => {
+    const p = P();
+    const st = (p.stats[q.code] = p.stats[q.code] || { ok: 0, ko: 0 });
+    if (!err) return;
+    // une dictée peut contenir plusieurs erreurs, classées par catégorie
+    for (const e of err.all || [err]) {
+      const k = q.code + ':' + e.key;
+      p.errors[k] = p.errors[k] || { n: 0, code: q.code, msg: e.msg };
+      p.errors[k].n++;
+    }
+  };
+
+  /* ===================== Badges ===================== */
+  const BADGES = [
+    { id: 'premier-test', name: 'Premier test', desc: 'Réussir un premier test', test: (p) => Object.values(p.notions).some((s) => s.passes > 0) },
+    { id: 'roi-tables', name: 'Roi des tables', desc: 'Les tables de 2 à 9 à 2 étoiles', gift: 'trophee', test: () => NS('C4').stars >= 2 && NS('C5').stars >= 2 },
+    { id: 'maitre-temps', name: 'Maître du temps', desc: 'L’heure et les durées à 2 étoiles', gift: 'horloge', test: () => NS('M1').stars >= 2 && NS('M2').stars >= 2 },
+    { id: 'tresorier', name: 'Trésorier', desc: 'La monnaie à 2 étoiles', gift: 'tresor', test: () => NS('M5').stars >= 2 },
+    { id: 'as-retenue', name: 'As de la retenue', desc: 'La soustraction posée à 3 étoiles', test: () => NS('C3').stars >= 3 },
+    { id: 'sans-faute', name: 'Sans faute', desc: 'Un test à 100 %', test: (p) => !!p.flags.perfect },
+    { id: 'increvable', name: 'Increvable', desc: 'Réussir un test après 3 essais ratés', test: (p) => !!p.flags.tenace },
+    { id: 'regulier-3', name: '3 jours d’affilée', desc: 'Au moins une séance 3 jours de suite', test: () => streakInfo().best >= 3 },
+    { id: 'regulier-7', name: '7 jours d’affilée', desc: 'Au moins une séance 7 jours de suite', test: () => streakInfo().best >= 7 },
+    { id: 'regulier-30', name: '30 jours d’affilée', desc: 'Au moins une séance 30 jours de suite', test: () => streakInfo().best >= 30 },
+    { id: 'curieux', name: 'Curieux', desc: 'Lire 4 encadrés « Pour aller plus loin »', test: (p) => p.plusRead >= 4 },
+    { id: 'defi-20', name: 'Chercheur', desc: 'Résoudre 20 questions Défi', test: (p) => p.defiOk >= 20 },
+    { id: 'en-avance', name: 'En avance', desc: 'Réussir une notion au-dessus de sa classe', test: (p) => ALLN().some((n) => NS(n.code).stars >= 1 && A.levelIndex(n.level) > A.levelIndex(p.cls)) },
+    { id: 'plume-or', name: 'Plume d’or', desc: 'La dictée à 2 étoiles', gift: 'plume', test: () => NS('FD1').stars >= 2 },
+    { id: 'dictee-10', name: 'Oreille fine', desc: '10 phrases de dictée sans faute du premier coup', test: (p) => (p.flags.dictOk || 0) >= 10 },
+    { id: 'detective', name: 'Détective des homophones', desc: 'a / à, et / est… à 2 étoiles', test: () => NS('FO1').stars >= 2 },
+    { id: 'grammairien', name: 'Grammairien', desc: 'Nature des mots et sujet du verbe à 2 étoiles', test: () => NS('FG1').stars >= 2 && NS('FG2').stars >= 2 },
+    { id: 'conjugueur', name: 'As de la conjugaison', desc: 'Présent, imparfait et futur à 2 étoiles', test: () => NS('FC1').stars >= 2 && NS('FC2').stars >= 2 },
+  ];
+  const checkBadges = () => {
+    const p = P();
+    const got = [];
+    for (const b of BADGES)
+      if (!p.badges[b.id] && b.test(p)) {
+        p.badges[b.id] = today();
+        if (b.gift) p.house.stock[b.gift] = (p.house.stock[b.gift] || 0) + 1;
+        got.push(b);
+      }
+    return got;
+  };
+
+  /* ===================== Petites aides d'interface ===================== */
+  const coinIcon = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#f4b400" stroke="#b98500" stroke-width="1.5"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="#b98500" stroke-width="1.2"/></svg>`;
+  const starSVG = (on) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="${on ? '#f4b400' : 'none'}" stroke="${on ? '#b98500' : 'currentColor'}" stroke-width="1.5" opacity="${on ? 1 : 0.35}"/></svg>`;
+  const stars = (n) => `<span class="stars" aria-label="${n} étoile${n > 1 ? 's' : ''}">${[1, 2, 3].map((i) => starSVG(i <= n)).join('')}</span>`;
+  const speakerBtn = (txt) => `<button class="spk" data-act="say" data-arg="${esc(txt)}" aria-label="Écouter">${`<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`}</button>`;
+  const TIER = ['', 'Découverte', 'Confirmé', 'Expert'];
+  let toastT = null;
+  const toast = (msg) => {
+    let t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('on'), 2600);
+  };
+  const confetti = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = $('#fx');
+    const cols = ['#ff6b4a', '#f4b400', '#2f9c95', '#5a8fd6', '#9a6fd0'];
+    let h = '';
+    for (let i = 0; i < 40; i++) h += `<i style="left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.3}s;transform:rotate(${Math.random() * 360}deg)"></i>`;
+    box.innerHTML = h;
+    setTimeout(() => (box.innerHTML = ''), 1600);
+  };
+  let lastTick = Date.now();
+  const tick = () => {
+    const now = Date.now();
+    if (P()) addTime((now - lastTick) / 1000);
+    lastTick = now;
+  };
+
+  /* ===================== Navigation ===================== */
+  let screen = null;
+  const ACT = {};
+  const go = (fn, ...args) => {
+    A.hush();
+    screen = { fn, args };
+    fn(...args);
+    window.scrollTo(0, 0);
+    save();
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act]');
+    if (!t || t.disabled) return;
+    const f = ACT[t.dataset.act];
+    if (f) {
+      e.preventDefault();
+      f(t.dataset.arg, t, e);
+    }
+  });
+  ACT.say = (txt) => A.speak(txt);
+  ACT.home = () => go(scrHome);
+  ACT.map = (id) => go(scrMap, id || CUR);
+  ACT.notion = (c) => go(scrNotion, c);
+  ACT.house = () => go(scrHouse);
+  ACT.dash = () => go(scrDash);
+  ACT.badges = () => go(scrBadges);
+  ACT.parent = () => go(scrGate);
+
+  const topbar = (title, back = 'home') => {
+    const p = P();
+    return `<header class="top">
+      <button class="back" data-act="${back}" aria-label="Retour"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1>${esc(title)}</h1>
+      <span class="who">${avatarSVG(p.avatar, 36)}<b>${esc(p.name)}</b></span>
+      <span class="coins" id="coins">${coinIcon}<b>${p.coins}</b></span>
+    </header>`;
+  };
+  const refreshCoins = () => {
+    const c = $('#coins b');
+    if (c) c.textContent = P().coins;
+  };
+
+  /* ===================== Installation : choix du profil ===================== */
+  let setup = { preset: null, name: '', avatar: 'renard' };
+  function scrSetup() {
+    app.innerHTML = `<main class="setup">
+      <h1 class="big">Nouveau joueur</h1>
+      <p class="lead">Choisissez le rythme qui lui convient. Chaque joueur a sa propre progression.</p>
+      <div class="presets">${Object.entries(PRESETS)
+        .map(([k, v]) => `<button class="preset ${setup.preset === k ? 'on' : ''}" data-act="preset" data-arg="${k}"><b>${v.label}</b><span>${v.who}</span><em>Classe de départ : ${v.cls} (modifiable)</em></button>`)
+        .join('')}</div>
+      ${setup.preset ? `<label class="fld">Prénom<input id="nm" maxlength="16" value="${esc(setup.name)}" autocomplete="off"></label>
+      <div class="avs">${AVATARS.map((a) => `<button class="avb ${setup.avatar === a ? 'on' : ''}" data-act="avatar" data-arg="${a}" aria-label="${a}">${avatarSVG(a, 56)}</button>`).join('')}</div>
+      <button class="btn big" data-act="create">Commencer</button>` : ''}
+      <p><button class="btn ghost sm" data-act="who">Retour à « Qui joue ? »</button></p>
+      <p class="small">Le code parent par défaut est 1234 ; vous pourrez le changer dans la vue parent.</p>
+    </main>`;
+    const nm = $('#nm');
+    if (nm) nm.addEventListener('input', () => (setup.name = nm.value));
+  }
+  ACT.preset = (k) => {
+    setup.preset = k;
+    scrSetup();
+  };
+  ACT.avatar = (a) => {
+    setup.avatar = a;
+    scrSetup();
+  };
+  ACT.create = () => {
+    const name = (setup.name || '').trim() || (setup.preset === 'cadet' ? 'Champion' : 'Explorateur');
+    // identifiant unique : un nouveau joueur ne reprend jamais la progression d'un autre
+    const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    S.profiles[id] = newProfile(id, setup.preset, name, setup.avatar);
+    S.current = id;
+    save();
+    go(scrHome);
+  };
+
+  /* ===================== Qui joue ? ===================== */
+  // Joueurs de cette tablette + joueurs sauvegardés dans le compte : la progression suit l'enfant d'un appareil à l'autre.
+  let cloudList = {},
+    whoLoading = true;
+  const presetLabel = (k) => (PRESETS[k] ? PRESETS[k].label : '');
+  function scrWho() {
+    const card = (id, name, avatar, sub) => `<button class="whoc" data-act="pick" data-arg="${esc(id)}">${avatarSVG(avatar, 84)}<b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
+    const ids = [...new Set([...Object.keys(S.profiles), ...Object.keys(cloudList)])];
+    const list = ids
+      .map((id) => {
+        const loc = S.profiles[id],
+          cl = cloudList[id];
+        if (loc) return card(id, loc.name, loc.avatar, `${presetLabel(loc.preset)} · ${loc.coins} pièces`);
+        return card(id, cl.name || 'Joueur', cl.avatar || 'renard', `${presetLabel(cl.preset)} · sauvegardé dans le compte`);
+      })
+      .join('');
+    app.innerHTML = `<main class="who-s">
+      <h1 class="big">Qui joue ?</h1>
+      <div class="whos">${list || (whoLoading ? '' : '<p class="lead">Aucun joueur pour l’instant.</p>')}</div>
+      ${whoLoading ? '<p class="small">Recherche des joueurs sauvegardés dans le compte…</p>' : ''}
+      <button class="btn ghost" data-act="newplayer">Nouveau joueur</button>
+    </main>`;
+  }
+  ACT.who = () => {
+    A.hush();
+    screen = { fn: scrWho, args: [] };
+    scrWho();
+    loadCloudList();
+  };
+  async function loadCloudList() {
+    whoLoading = true;
+    await waitDb(8000);
+    if (db) {
+      try {
+        const snap = await Promise.race([db.collection('sauvegardes').get(), new Promise((_, rej) => setTimeout(() => rej('délai'), 10000))]);
+        for (const d of snap.docs || []) {
+          const v = d.data();
+          let pid = v.pid,
+            preset = v.preset;
+          if (!pid || !preset)
+            try {
+              const p = JSON.parse(v.data);
+              pid = pid || p.id;
+              preset = preset || p.preset;
+            } catch (e) {}
+          if (pid && !v.deleted) cloudList[pid] = { ...v, preset };
+        }
+      } catch (e) {}
+    }
+    whoLoading = false;
+    if (screen && screen.fn === scrWho) scrWho();
+  }
+  ACT.newplayer = () => {
+    setup = { preset: null, name: '', avatar: 'renard' };
+    go(scrSetup);
+  };
+  const newer = (cl, loc) => cl && (!loc || (cl.updated || 0) > (loc.updated || 0));
+  async function pullCloud(id) {
+    const cl = cloudList[id] && !S.profiles[id] ? cloudList[id] : await cloudGet(id);
+    if (newer(cl, S.profiles[id])) {
+      try {
+        const p = JSON.parse(cl.data);
+        p.updated = cl.updated || p.updated || 0;
+        S.profiles[id] = p;
+        lastJson[id] = bodyOf(p);
+        return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+  ACT.pick = async (id) => {
+    app.innerHTML = '<main class="who-s"><h1 class="big">Chargement…</h1><p class="small">Je récupère la dernière progression.</p></main>';
+    await pullCloud(id);
+    if (!S.profiles[id]) return ACT.newplayer();
+    S.current = id;
+    save();
+    go(scrHome);
+  };
+
+  /* ===================== Accueil ===================== */
+  function scrHome() {
+    const p = P();
+    const st = streakInfo();
+    const due = ALLN().filter((n) => stateOf(n) === 'review').length;
+    const nextSubj = A.subject(seanceSubject(false));
+    app.innerHTML = `<main class="home">
+      <section class="hero">
+        <div class="heroTxt">
+          <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
+          <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces</span><button class="btn ghost" data-act="house">Ma maison</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+        </div>
+        <button class="heroHouse" data-act="house" aria-label="Ma maison">${(() => { const h = A.house.norm(p.house), room = A.house.room(h), [x, y] = A.house.spawn(room); return A.house.render(room, { hero: { fx: x, fy: y, perso: h.perso } }); })()}</button>
+      </section>
+      <h2>Matières</h2>
+      <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
+      <div class="tiles">
+        <button class="tile" data-act="dash"><b>Mes progrès</b><span>Niveau, courbe, records</span></button>
+        <button class="tile" data-act="badges"><b>Mes badges</b><span>${Object.keys(p.badges).length} sur ${BADGES.length}</span></button>
+        <button class="tile" data-act="parent"><b>Parents</b><span>Réglages et suivi</span></button>
+      </div>
+    </main>`;
+  }
+
+  /* ===================== Carte des Maths ===================== */
+  const STATE_LABEL = { locked: 'Verrouillée', new: 'Nouveau', progress: 'En cours', mastered: 'Maîtrisée', review: 'À réviser' };
+  function scrMap(id) {
+    const sub = A.subject(id || CUR);
+    CUR = sub.id;
+    const has = (d) => sub.notions.some((n) => n.domain === d.id);
+    const doms = [...sub.domains.filter(has), ...sub.domains.filter((d) => !has(d))];
+    app.innerHTML = `${topbar(sub.name)}<main class="map">
+      <p class="lead">Touche une case pour voir sa leçon, t’entraîner ou passer le test.</p>
+      <div class="regions">${doms
+        .map((d) => {
+          const ns = sub.notions.filter((n) => n.domain === d.id);
+          const up = sub.upcoming[d.id] || [];
+          return `<section class="region" style="--dc:var(${d.color})"><h2>${d.name}</h2><div class="cells">${ns
+            .map((n) => {
+              const s = NS(n.code),
+                st = stateOf(n);
+              const miss = missingPrereq(n).map((c) => A.notion(c).short);
+              const ring = st === 'progress' ? `<span class="ring" style="--p:${Math.min(100, (s.tier - 1) * 33 + (s.lesson ? 20 : 0))}%"></span>` : '';
+              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser' : st === 'new' ? 'Nouveau' : st === 'locked' ? 'Verrouillée' : n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
+            })
+            .join('')}${up.map((u) => `<div class="cell soon"><span class="tag">Bientôt</span><b>${esc(u)}</b></div>`).join('')}</div></section>`;
+        })
+        .join('')}</div>
+    </main>`;
+  }
+
+  /* ===================== Fiche notion ===================== */
+  function scrNotion(code) {
+    const n = A.notion(code),
+      s = NS(code),
+      st = stateOf(n),
+      p = P();
+    const locked = st === 'locked';
+    const scores = s.scores.slice(-8);
+    const chart = scores.length
+      ? `<svg viewBox="0 0 ${scores.length * 34 + 8} 70" class="mini" role="img" aria-label="Scores des derniers tests">${scores.map((v, i) => `<rect x="${6 + i * 34}" y="${66 - v * 0.6}" width="24" height="${v * 0.6}" rx="4" fill="${v >= 70 ? 'var(--teal)' : 'var(--line2)'}"/><text x="${18 + i * 34}" y="${62 - v * 0.6}" font-size="11" text-anchor="middle" fill="currentColor">${v}</text>`).join('')}</svg>`
+      : '<p class="small">Pas encore de test.</p>';
+    const advice = p.preset === 'cadet' && s.series < 2 && s.stars === 0 ? '<p class="small">Conseil : fais 2 séries d’entraînement avant le test.</p>' : '';
+    const sub = subjOf(code);
+    CUR = sub.id;
+    const dom = sub.domains.find((d) => d.id === n.domain);
+    const nTest = sizeOf(code, 'test', [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]).length,
+      nTrain = sizeOf(code, 'train', 5),
+      nExp = sizeOf(code, 'express', Array(15)).length,
+      nRev = sizeOf(code, 'review', 5);
+    app.innerHTML = `${topbar(n.short, 'map')}<main class="notion">
+      <section class="nhead" style="--dc:var(${dom.color})">
+        <div><span class="tag">${n.level} · ${sub.name} · ${dom.name}</span><h1 class="big">${esc(n.title)}</h1>
+        <p>${stars(s.stars)} <span class="tier">Palier : ${TIER[s.tier]}</span>${s.next && s.stars ? ` · révision le ${A.frDate(s.next)}` : ''}</p></div>
+        <div class="evo"><b>Mes tests</b>${chart}</div>
+      </section>
+      ${locked ? `<div class="note">Cette notion s’ouvrira quand tu auras réussi : <b>${missingPrereq(n).map((c) => esc(A.notion(c).title)).join(', ')}</b>.</div>` : ''}
+      <div class="trio">
+        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : '2 à 3 minutes, +5 pièces'}</span></button>
+        <button class="act a2" data-act="train" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
+        <button class="act a3" data-act="test" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Test</b><span>${s.lesson ? `${nTest} questions, gagne des étoiles` : 'Après la leçon'}</span></button>
+      </div>
+      ${advice}
+      <div class="extra">
+        ${!locked && s.stars === 0 ? `<button class="btn ${p.set.express ? '' : 'ghost'}" data-act="express" data-arg="${code}">Test express : je sais déjà (${nExp} questions)</button>` : ''}
+        ${st === 'review' ? `<button class="btn" data-act="review" data-arg="${code}">Faire la révision (${nRev} questions)</button>` : ''}
+      </div>
+    </main>`;
+  }
+
+  /* ===================== Leçon ===================== */
+  let L = null;
+  ACT.lesson = (code, _t, _e, then) => {
+    const s = NS(code);
+    const les = A.LESSONS[code];
+    const v = s.ver % 2;
+    const seen = seenSet();
+    const ex = [A.makeQuestion(code, 1, { seen }), A.makeQuestion(code, 1, { seen })];
+    const screens = [les.hooks[v], ...les.screens.map((x) => (x === 'ex' ? { ex } : x === 'check' ? { check: A.makeQuestion(code, 1, { seen }) } : x)), { plus: les.plus }];
+    L = { code, i: 0, screens, then };
+    go(scrLesson);
+  };
+  function scrLesson() {
+    const n = A.notion(L.code),
+      sc = L.screens[L.i],
+      p = P();
+    const last = L.i === L.screens.length - 1;
+    let body = '',
+      say = '';
+    if (sc.ex) {
+      body = `<h2>Deux exemples</h2>${sc.ex
+        .map((q) => `<div class="exq"><p class="q">${esc(q.text)}</p>${q.exHTML || q.visual || (q.form === 'posed' ? A.posedHTML(q.a, q.b, q.op || '−', q.answer) : '')}${q.form === 'clockset' ? A.svgClock(Math.floor(q.answer / 60) || 12, q.answer % 60, { size: 150 }) : ''}<p class="sol"><b>Réponse : ${esc(A.answerText(q))}.</b> ${esc(q.solution)}</p></div>`)
+        .join('')}`;
+      say = sc.ex.map((q) => (q.form === 'dictee' ? 'Exemple de dictée' : q.text) + '. Réponse : ' + A.answerText(q) + '. ' + q.solution).join(' ');
+    } else if (sc.check) {
+      body = `<h2>À toi !</h2><div id="qz"></div>`;
+    } else if (sc.plus) {
+      body = `<div class="plus"><h2>${esc(sc.plus.title)}</h2><p>${esc(sc.plus.text)}</p></div>`;
+      say = sc.plus.text;
+    } else {
+      body = `<h2>${esc(sc.title)}</h2><p class="ltxt">${esc(nb(sc.text))}</p>${sc.visual ? `<div class="lvis">${sc.visual}</div>` : ''}`;
+      say = sc.title + '. ' + sc.text;
+    }
+    app.innerHTML = `${topbar('Leçon : ' + n.short, 'lessonQuit')}<main class="lesson">
+      <div class="dots">${L.screens.map((_, i) => `<i class="${i <= L.i ? 'on' : ''}"></i>`).join('')}</div>
+      <article class="lcard">${say ? speakerBtn(say) : ''}${body}</article>
+      <div class="lnav">${L.i > 0 ? '<button class="btn ghost" data-act="lprev">Précédent</button>' : '<span></span>'}
+      ${sc.check ? '' : `<button class="btn" data-act="lnext">${last ? 'J’ai compris' : sc.plus ? 'Terminer' : 'Suivant'}</button>`}</div>
+    </main>`;
+    if (sc.check) {
+      mountQuestion($('#qz'), sc.check, {
+        feedback: true,
+        onDone: () => {
+          ACT.lnext();
+        },
+      });
+    }
+    if (p.set.autoRead && say) A.speak(say);
+    tick();
+  }
+  ACT.lprev = () => {
+    L.i--;
+    scrLesson();
+  };
+  ACT.lnext = () => {
+    const sc = L.screens[L.i];
+    if (sc.plus) {
+      const s = NS(L.code);
+      if (!s.plus) {
+        s.plus = true;
+        P().plusRead++;
+      }
+    }
+    if (L.i < L.screens.length - 1) {
+      L.i++;
+      scrLesson();
+      return;
+    }
+    const s = NS(L.code);
+    let msg = 'Leçon terminée !';
+    if (!s.lesson) {
+      addCoins(5, 'leçon ' + L.code);
+      msg = 'Leçon terminée : +5 pièces';
+    }
+    s.lesson = today();
+    const got = checkBadges();
+    save();
+    toast(msg + (got.length ? ' · nouveau badge : ' + got[0].name : ''));
+    if (L.then) L.then();
+    else go(scrNotion, L.code);
+  };
+  ACT.lessonQuit = () => go(scrNotion, L.code);
+
+  /* ===================== Widget de question ===================== */
+  // Monte une question dans un conteneur. o.feedback : correction immédiate ; o.onDone(result)
+  function mountQuestion(el, q, o) {
+    const p = P();
+    let resp = q.form === 'multi' ? q.fields.map(() => '') : q.form === 'coins' || q.form === 'pick' ? [] : q.form === 'gaps' ? q.answer.map(() => null) : q.form === 'dictee' ? q.slots.map(() => null) : q.form === 'clockset' ? q.start : q.form === 'qcm' ? null : '';
+    let focus = 0;
+    let tries = 0;
+    const dBad = new Set(); // dictée : mots à corriger
+    const t0 = Date.now();
+    let locked = false;
+    const sayText = q.say || q.text;
+
+    const numPad = `<div class="pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((d) => `<button data-k="${d}">${d}</button>`).join('')}<button data-k="del" aria-label="Effacer">⌫</button><button data-k="0">0</button>${q.form === 'posed' ? '<button data-k="clr">C</button>' : '<button data-k=",">,</button>'}${q.neg ? '<button data-k="neg" style="grid-column:1/-1" aria-label="Changer le signe">+ / −</button>' : ''}</div>`;
+    let input = '';
+    if (q.form === 'num') input = `<div class="ans"><span class="box wide" data-f="0"></span>${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ''}</div>${numPad}`;
+    else if (q.form === 'multi') input = `<div class="ans">${q.fields.map((f, i) => `<span class="box" data-f="${i}"></span><span class="unit">${esc(f.label)}</span>`).join('')}</div>${numPad}`;
+    else if (q.form === 'posed') {
+      const L2 = q.boxes || String(q.a).length;
+      input = `<div class="posedIn">${A.posedHTML(q.a, q.b, q.op || '−', undefined, L2)}<div class="pr res"><span class="pc sign"></span>${Array.from({ length: L2 }, (_, i) => `<span class="pc box" data-f="${i}"></span>`).join('')}</div></div>${numPad}`;
+      focus = L2 - 1;
+      resp = Array(L2).fill('');
+    } else if (q.form === 'qcm') input = `<div class="choices">${q.choices.map((c, i) => `<button class="choice" data-c="${i}">${esc(c)}</button>`).join('')}</div>`;
+    else if (q.form === 'clockset')
+      input = `<div class="setc">${A.svgClock(Math.floor(q.start / 60), q.start % 60, { size: 260, id: 'sc', set: true })}<div class="setb"><button data-h="-1">Heure −</button><button data-m="-${q.snap}">− ${q.snap} min</button><button data-m="${q.snap}">+ ${q.snap} min</button><button data-h="1">Heure +</button></div></div>`;
+    else if (q.form === 'dictee') {
+      focus = q.slots.findIndex((x) => x);
+      input = `<div class="dbtns"><button class="btn" type="button" data-play="1">Écouter la phrase</button><button class="btn ghost" type="button" data-play="2">Lentement, morceau par morceau</button></div><div class="dline"></div><p class="small dstep"></p><div class="dch"></div>`;
+    } else if (q.form === 'text') {
+      const accents = `<div class="acc" aria-label="Lettres accentuées">${['é', 'è', 'ê', 'à', 'â', 'ç', 'ù', 'û', 'î', 'ï', 'ô', 'ë', 'œ', '’'].map((c) => `<button type="button" data-acc="${c}">${c}</button>`).join('')}</div>`;
+      const field =
+        q.form === 'dictee'
+          ? `<textarea class="tin dict" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Écris la phrase ici"></textarea>`
+          : `<input class="tin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse">`;
+      input = `${q.form === 'dictee' ? `<div class="dbtns"><button class="btn" type="button" data-play="1">Écouter la phrase</button><button class="btn ghost" type="button" data-play="2">Lentement, morceau par morceau</button></div><p class="small">Commence par une majuscule et termine par un point. Relis-toi trois fois avant de valider.</p>` : ''}${field}${accents}`;
+    } else if (q.form === 'pick') {
+      input = `<div class="toks">${q.toks.map((w, i) => (q.clickable[i] ? `<button class="tok" data-t="${i}">${esc(w)}</button>` : `<span class="tokp">${esc(w)}</span>`)).join('')}</div>`;
+    } else if (q.form === 'gaps') {
+      let k = -1;
+      input = `<p class="gaps">${q.parts.map((pt) => (typeof pt === 'string' ? esc(pt) : (k++, `<span class="gap" data-g="${k}">${pt.choices.map((c, j) => `<button data-gc="${k}:${j}">${esc(c)}</button>`).join('')}</span>`))).join('')}</p>`;
+    } else if (q.form === 'coins') {
+      input = `<div class="tray" aria-live="polite"><div class="trayIn"></div>${q.showTotal ? '<b class="tot"></b>' : ''}</div><div class="palette">${q.palette.map((c) => `<button data-coin="${c}" aria-label="${A.eur(c)}">${A.svgMoney(c, 1.05)}</button>`).join('')}</div><button class="btn ghost sm" data-clear>Tout reprendre</button>`;
+    }
+    el.innerHTML = `<div class="qcard ${q.defi ? 'defi' : ''}">
+      ${q.defi ? '<span class="dtag">Défi</span>' : ''}
+      <div class="qtop">${speakerBtn(sayText)}<p class="q">${esc(nb(q.text))}</p></div>
+      ${q.visual ? `<div class="vis">${q.visual}</div>` : ''}
+      <div class="inp">${input}</div>
+      <div class="fb" aria-live="polite"></div>
+      <div class="qact"><button class="btn" data-ok>Valider</button></div>
+    </div>`;
+    if (p.set.autoRead) q.form === 'dictee' ? A.speakRaw(q.dict, 0.85) : A.speak(sayText);
+
+    const draw = () => {
+      // grands nombres affichés par classes de 3 chiffres (12 345 678)
+      const grp = (v) => v.replace(/^(\d+)/, (m) => (m.length > 4 ? m.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') : m));
+      if (q.form === 'num') el.querySelector('[data-f="0"]').textContent = grp(resp);
+      if (q.form === 'multi' || q.form === 'posed')
+        el.querySelectorAll('[data-f]').forEach((b, i) => {
+          b.textContent = grp(resp[i]);
+          b.classList.toggle('foc', i === focus);
+        });
+      if (q.form === 'qcm') el.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', Number(b.dataset.c) === resp));
+      if (q.form === 'pick') el.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', resp.includes(Number(b.dataset.t))));
+      if (q.form === 'gaps')
+        el.querySelectorAll('[data-gc]').forEach((b) => {
+          const [gi, j] = b.dataset.gc.split(':').map(Number);
+          b.classList.toggle('on', resp[gi] === j);
+        });
+      if (q.form === 'text' && el.querySelector('.tin').value !== resp) el.querySelector('.tin').value = resp;
+      if (q.form === 'dictee') {
+        const n = q.slots.filter(Boolean).length;
+        const k = q.slots.slice(0, focus + 1).filter(Boolean).length;
+        el.querySelector('.dline').innerHTML = q.sen.toks
+          .map((t, i) => (q.slots[i] ? `<button class="dw${i === focus ? ' cur' : ''}${dBad.has(i) ? ' bad' : ''}${resp[i] == null ? ' empty' : ''}" data-w="${i}">${resp[i] == null ? '…' : esc(resp[i])}</button>` : `<span class="dp">${esc(t.w)}</span>`))
+          .join('');
+        el.querySelector('.dstep').textContent = locked ? '' : `Mot ${k} sur ${n} : choisis la bonne écriture.`;
+        el.querySelector('.dch').innerHTML = locked || focus < 0 ? '' : q.slots[focus].choices.map((c, j) => `<button class="dc${resp[focus] === c ? ' on' : ''}" data-dc="${j}">${esc(c)}</button>`).join('');
+      }
+      if (q.form === 'clockset') {
+        const t = ((resp % 720) + 720) % 720;
+        el.querySelector('.hh').setAttribute('transform', `rotate(${(t / 60) * 30} 100 100)`);
+        el.querySelector('.mh').setAttribute('transform', `rotate(${(t % 60) * 6} 100 100)`);
+      }
+      if (q.form === 'coins') {
+        el.querySelector('.trayIn').innerHTML = resp.length ? resp.map((c, i) => `<button data-rm="${i}" aria-label="Retirer ${A.eur(c)}">${A.svgMoney(c, 0.9)}</button>`).join('') : '<span class="small">Touche les pièces et les billets pour les poser ici.</span>';
+        const tot = el.querySelector('.tot');
+        if (tot) tot.textContent = 'Total : ' + A.eur(resp.reduce((s, c) => s + c, 0));
+      }
+    };
+    draw();
+    // point d'accès pour les tests automatiques
+    g.__q = q;
+    el.__setResp = (v) => {
+      resp = v;
+      draw();
+    };
+
+    const key = (k) => {
+      if (locked) return;
+      if (q.form === 'num') {
+        if (k === 'del') resp = resp.slice(0, -1);
+        else if (k === 'neg') resp = resp.startsWith('−') ? resp.slice(1) : '−' + resp;
+        else if (k === ',') {
+          if (!resp.includes(',')) resp += resp ? ',' : '0,';
+        } else if (resp.replace(',', '').length < 12) resp += k;
+      } else if (q.form === 'multi') {
+        let v = resp[focus];
+        if (k === 'del') {
+          if (v === '' && focus > 0) focus--;
+          else resp[focus] = v.slice(0, -1);
+        } else if (k === 'neg') {
+          resp[focus] = v.startsWith('−') ? v.slice(1) : '−' + v;
+        } else if (k === ',') {
+          if (!v.includes(',')) resp[focus] = v ? v + ',' : '0,';
+        } else if (v.replace(',', '').length < 10) {
+          resp[focus] = v + k;
+        }
+      } else if (q.form === 'posed') {
+        if (k === 'del') {
+          if (resp[focus] === '' && focus < resp.length - 1) focus++;
+          resp[focus] = '';
+        } else if (k === 'clr') {
+          resp = resp.map(() => '');
+          focus = resp.length - 1;
+        } else if (/\d/.test(k)) {
+          resp[focus] = k;
+          if (focus > 0) focus--;
+        }
+      }
+      draw();
+    };
+    el.querySelectorAll('.pad button').forEach((b) => b.addEventListener('click', () => key(b.dataset.k)));
+    el.querySelectorAll('[data-f]').forEach((b) =>
+      b.addEventListener('click', () => {
+        focus = Number(b.dataset.f);
+        draw();
+      })
+    );
+    el.querySelectorAll('[data-c]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (locked) return;
+        resp = Number(b.dataset.c);
+        draw();
+        if (!o.test) submit();
+      })
+    );
+    if (q.form === 'dictee') {
+      el.querySelector('[data-play="1"]').addEventListener('click', () => A.speakRaw(q.dict, 0.85));
+      el.querySelector('[data-play="2"]').addEventListener('click', () => A.speakSeq(q.groups, 0.75));
+      if (!p.set.autoRead) setTimeout(() => A.speakRaw(q.dict, 0.85), 300);
+      el.querySelector('.dline').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-w]');
+        if (!b || locked) return;
+        focus = Number(b.dataset.w);
+        draw();
+      });
+      el.querySelector('.dch').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dc]');
+        if (!b || locked) return;
+        resp[focus] = q.slots[focus].choices[Number(b.dataset.dc)];
+        dBad.delete(focus);
+        // mot suivant encore vide (ou à corriger), sinon on reste
+        const order = q.slots.map((x, i) => i).filter((i) => q.slots[i]);
+        const after = order.filter((i) => i > focus).concat(order.filter((i) => i < focus));
+        const nx = after.find((i) => resp[i] == null || dBad.has(i));
+        if (nx !== undefined) focus = nx;
+        draw();
+      });
+    }
+    if (q.form === 'text') {
+      const tin = el.querySelector('.tin');
+      tin.addEventListener('input', () => (resp = tin.value));
+      tin.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          const b = el.querySelector('[data-ok]') || el.querySelector('[data-next]');
+          if (b) b.click();
+        } else e.stopPropagation();
+      });
+      el.querySelectorAll('[data-acc]').forEach((b) => {
+        b.addEventListener('pointerdown', (e) => e.preventDefault());
+        b.addEventListener('click', () => {
+          if (locked) return;
+          const c = b.dataset.acc;
+          const s = tin.selectionStart ?? tin.value.length,
+            e2 = tin.selectionEnd ?? tin.value.length;
+          tin.setRangeText(c, s, e2, 'end');
+          resp = tin.value;
+          tin.focus();
+        });
+      });
+      setTimeout(() => tin.focus(), 50);
+    }
+    if (q.form === 'pick')
+      el.querySelectorAll('[data-t]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (locked) return;
+          const i = Number(b.dataset.t);
+          if (q.single) resp = resp.includes(i) ? [] : [i];
+          else resp = resp.includes(i) ? resp.filter((x) => x !== i) : [...resp, i].sort((a, c) => a - c);
+          draw();
+        })
+      );
+    if (q.form === 'gaps')
+      el.querySelectorAll('[data-gc]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (locked) return;
+          const [gi, j] = b.dataset.gc.split(':').map(Number);
+          resp[gi] = j;
+          draw();
+          if (!o.test && q.answer.length === 1) submit();
+        })
+      );
+    if (q.form === 'coins') {
+      el.querySelectorAll('[data-coin]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (locked || resp.length >= 20) return;
+          resp.push(Number(b.dataset.coin));
+          draw();
+        })
+      );
+      el.querySelector('.tray').addEventListener('click', (e) => {
+        const r = e.target.closest('[data-rm]');
+        if (!r || locked) return;
+        resp.splice(Number(r.dataset.rm), 1);
+        draw();
+      });
+      el.querySelector('[data-clear]').addEventListener('click', () => {
+        if (!locked) {
+          resp = [];
+          draw();
+        }
+      });
+    }
+    if (q.form === 'clockset') {
+      const svg = el.querySelector('#sc');
+      let prevA = null;
+      const ang = (e) => {
+        const r = svg.getBoundingClientRect();
+        const x = e.clientX - (r.left + r.width / 2),
+          y = e.clientY - (r.top + r.height / 2);
+        return ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
+      };
+      svg.addEventListener('pointerdown', (e) => {
+        if (locked) return;
+        svg.setPointerCapture(e.pointerId);
+        prevA = ang(e);
+        e.preventDefault();
+      });
+      svg.addEventListener('pointermove', (e) => {
+        if (prevA === null) return;
+        const a = ang(e);
+        let d = a - prevA;
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        prevA = a;
+        resp += d / 6;
+        draw();
+      });
+      const up = () => {
+        if (prevA === null) return;
+        prevA = null;
+        resp = Math.round(resp / q.snap) * q.snap;
+        draw();
+      };
+      svg.addEventListener('pointerup', up);
+      svg.addEventListener('pointercancel', up);
+      el.querySelectorAll('[data-h]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (!locked) {
+            resp += 60 * Number(b.dataset.h);
+            draw();
+          }
+        })
+      );
+      el.querySelectorAll('[data-m]').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (!locked) {
+            resp = Math.round(resp / q.snap) * q.snap + Number(b.dataset.m);
+            draw();
+          }
+        })
+      );
+    }
+    const kb = (e) => {
+      if (!el.isConnected) return document.removeEventListener('keydown', kb);
+      if (/^\d$/.test(e.key)) key(e.key);
+      else if (e.key === 'Backspace') key('del');
+      else if (e.key === ',' || e.key === '.') key(',');
+      else if (e.key === '-' && q.neg) key('neg');
+      else if (e.key === 'Enter') {
+        const b = el.querySelector('[data-ok]') || el.querySelector('[data-next]');
+        if (b) b.click();
+      } else if (e.key === 'Tab' && q.form === 'multi') {
+        e.preventDefault();
+        focus = (focus + 1) % resp.length;
+        draw();
+      }
+    };
+    document.addEventListener('keydown', kb);
+
+    const fb = el.querySelector('.fb');
+    const qact = el.querySelector('.qact');
+    const finish = (res) => {
+      locked = true;
+      o.onDone && o.onDone(res);
+    };
+    function submit() {
+      if (locked) return;
+      const r = q.form === 'posed' ? resp.join('') : q.form === 'dictee' ? resp.slice() : resp;
+      if (A.isEmpty(q, r)) {
+        fb.innerHTML = '<p class="warn">Écris d’abord ta réponse.</p>';
+        return;
+      }
+      const dt = (Date.now() - t0) / 1000;
+      const { ok, err, part } = A.check(q, r);
+      tries++;
+      if (o.test) {
+        locked = true;
+        return finish({ ok, firstOk: ok, err, resp: r, dt, part });
+      }
+      if (ok) {
+        locked = true;
+        el.querySelector('.qcard').classList.add('good');
+        A.beep('ok', p.set.fx === 'anime');
+        const praise = tries === 1 ? A.pick(['Bravo !', 'Exact !', 'Super !', 'Bien joué !', 'Parfait !']) : 'Oui, c’est ça !';
+        fb.innerHTML = `<p class="okmsg">${praise}</p>`;
+        if (p.set.fx === 'anime') el.querySelector('.qcard').classList.add('pop');
+        qact.innerHTML = '';
+        setTimeout(() => finish({ ok: true, firstOk: tries === 1, err: null, resp: r, dt }), p.set.fx === 'anime' ? 900 : 650);
+        return;
+      }
+      A.beep('ko');
+      el.querySelector('.qcard').classList.add('bad');
+      setTimeout(() => el.querySelector('.qcard') && el.querySelector('.qcard').classList.remove('bad'), 500);
+      if (tries === 1) {
+        const fast = dt < 2.5 ? '<p class="soft">Tu as répondu très vite : relis bien la question.</p>' : '';
+        const hint = err ? err.msg : q.hint;
+        fb.innerHTML = q.fbHTML ? q.fbHTML(r, false) : `${fast}<p class="hint"><b>Indice :</b> ${esc(hint || 'Relis la question et essaie encore.')}</p>`;
+        if (p.set.autoRead) A.speak((dt < 2.5 ? 'Relis bien la question. ' : '') + 'Indice : ' + hint);
+        o.onFirstError && o.onFirstError(err);
+        if (q.form === 'qcm') resp = null;
+        if (q.form === 'dictee') {
+          q.wrongSlots(r).forEach((i) => dBad.add(i));
+          focus = [...dBad][0] ?? focus;
+        }
+        draw();
+        return;
+      }
+      locked = true;
+      fb.innerHTML = q.fbHTML ? `<div class="corr">${q.fbHTML(r, true)}</div>` : `<div class="corr"><p><b>La bonne réponse : ${esc(A.answerText(q))}</b></p><p>${esc(q.solution)}</p></div>`;
+      if (q.form === 'pick') el.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('good', q.answer.includes(Number(b.dataset.t))));
+      if (q.form === 'gaps') {
+        resp = q.answer.slice();
+        draw();
+      }
+      if (q.form === 'dictee') {
+        q.wrongSlots(r).forEach((i) => dBad.add(i));
+        draw();
+      }
+      if (q.form === 'posed') fb.innerHTML += A.posedHTML(q.a, q.b, q.op || '−', q.answer);
+      if (q.form === 'clockset') {
+        resp = q.answer;
+        draw();
+      }
+      if (p.set.autoRead) A.speak('La bonne réponse : ' + A.answerText(q) + '. ' + q.solution);
+      qact.innerHTML = '<button class="btn" data-next>Continuer</button>';
+      qact.querySelector('[data-next]').addEventListener('click', () => {
+        locked = false;
+        finish({ ok: false, firstOk: false, err: q.__firstErr || err, resp: r, dt, part });
+      });
+    }
+    el.querySelector('[data-ok]').addEventListener('click', submit);
+    if (o.test && q.form === 'qcm') {
+      // en test, choisir puis valider
+    }
+  }
+
+  /* ===================== Séances : entraînement, test, express, révision, séance du jour ===================== */
+  let Q = null; // séance en cours
+  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], coins: 0, streak: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
+  ACT.train = (code) => {
+    Q = newSession('train', code, { total: sizeOf(code, 'train', 5) });
+    go(scrQuiz);
+  };
+  ACT.test = (code) => {
+    const plan = sizeOf(code, 'test', [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
+    Q = newSession('test', code, { total: plan.length, plan });
+    go(scrQuiz);
+  };
+  ACT.express = (code) => {
+    const plan = sizeOf(code, 'express', [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
+    Q = newSession('express', code, { total: plan.length, plan });
+    go(scrQuiz);
+  };
+  ACT.review = (code) => {
+    Q = newSession('review', code, { total: sizeOf(code, 'review', 5) });
+    go(scrQuiz);
+  };
+  ACT.seance = () => {
+    const plan = buildSeance();
+    if (!plan) return toast('Tout est verrouillé : demande à un parent.');
+    let total = Math.max(4, P().set.seance * 2);
+    const reviewN = plan.review ? Math.min(3, sizeOf(plan.review, 'review', 3)) : 0;
+    total = Math.min(total, reviewN + sizeOf(plan.focus, 'seance', total));
+    P().seanceSubj = plan.subj;
+    const start = () => {
+      Q = newSession('seance', plan.focus, { total, reviewCode: plan.review, reviewN });
+      go(scrQuiz);
+    };
+    if (plan.needLesson) ACT.lesson(plan.focus, null, null, start);
+    else start();
+  };
+  // La séance du jour alterne les matières : maths, puis français, puis maths…
+  function seanceSubject(adv) {
+    const subs = ACTIVE().map((s) => s.id);
+    const last = P().seanceSubj;
+    const i = subs.indexOf(last);
+    return i < 0 ? subs[0] : subs[(i + 1) % subs.length];
+  }
+  function buildSeance() {
+    const sid = seanceSubject(true);
+    const sub = A.subject(sid);
+    const r = buildSeanceFor(sub.notions);
+    if (r) return { ...r, subj: sid };
+    for (const s of ACTIVE()) {
+      const r2 = buildSeanceFor(s.notions);
+      if (r2) return { ...r2, subj: s.id };
+    }
+    return null;
+  }
+  function buildSeanceFor(ns) {
+    const due = ns.filter((n) => stateOf(n) === 'review').sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1));
+    const prog = ns.filter((n) => stateOf(n) === 'progress');
+    const fresh = ns.filter((n) => stateOf(n) === 'new');
+    const mast = ns.filter((n) => ['mastered', 'review'].includes(stateOf(n)) && NS(n.code).stars < 3).sort((a, b) => NS(a.code).stars - NS(b.code).stars);
+    const focus = prog[0] || fresh[0] || mast[0] || due[0] || ns.filter((n) => stateOf(n) !== 'locked')[0];
+    if (!focus) return null;
+    const review = due.find((n) => n.code !== focus.code);
+    return { focus: focus.code, review: review ? review.code : null, needLesson: !NS(focus.code).lesson };
+  }
+  const MODE_LABEL = { train: 'Entraînement', test: 'Test', express: 'Test express', review: 'Révision', seance: 'Ma séance du jour' };
+
+  function nextQ() {
+    const p = P();
+    let code = Q.code,
+      tier,
+      defi = false;
+    if (Q.mode === 'test' || Q.mode === 'express') tier = Q.plan[Q.i];
+    else if (Q.mode === 'review') tier = Math.max(2, NS(code).tier);
+    else if (Q.mode === 'seance' && Q.i < Q.reviewN) {
+      code = Q.reviewCode;
+      tier = Math.max(2, NS(code).tier);
+    } else {
+      tier = NS(code).tier;
+      defi = tier >= 2 && A.chance(p.set.defi);
+    }
+    const q = A.makeQuestion(code, tier, { seen: seenSet(), defi });
+    markSeen(q.fp);
+    return q;
+  }
+  function scrQuiz() {
+    const n = A.notion(Q.mode === 'seance' && Q.i < Q.reviewN ? Q.reviewCode : Q.code);
+    const left = Q.total - Q.i;
+    const isTest = Q.mode === 'test' || Q.mode === 'express';
+    app.innerHTML = `${topbar(MODE_LABEL[Q.mode], 'quizQuit')}<main class="quiz">
+      <div class="qprog"><div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
+      <p class="qmeta">${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
+      <div id="qz"></div>
+    </main>`;
+    const q = nextQ();
+    Q.q = q;
+    tick();
+    mountQuestion($('#qz'), q, {
+      test: isTest,
+      onFirstError: (err) => {
+        q.__firstErr = err;
+      },
+      onDone: (r) => onAnswer(q, r),
+    });
+  }
+  function onAnswer(q, r) {
+    const p = P();
+    tick();
+    const err = r.firstOk ? null : q.__firstErr || r.err;
+    logErr(q, err);
+    const st = (p.stats[q.code] = p.stats[q.code] || { ok: 0, ko: 0 });
+    r.firstOk ? st.ok++ : st.ko++;
+    if (q.form === 'dictee' && r.firstOk) p.flags.dictOk = (p.flags.dictOk || 0) + 1;
+    Q.res.push({ q, ...r });
+    const isTest = Q.mode === 'test' || Q.mode === 'express';
+    if (!isTest) {
+      if (r.ok) Q.coins += trainCoin();
+      if (q.defi && r.firstOk) {
+        p.defiOk++;
+        Q.coins += addCoins(2, 'défi');
+      }
+      const reviewing = (Q.mode === 'seance' && Q.i < Q.reviewN) || Q.mode === 'review';
+      if (!reviewing) {
+        const s = NS(q.code);
+        if (r.firstOk) {
+          Q.correctRun++;
+          Q.wrongRun = 0;
+          if (s.tier === 3) Q.expertRun++;
+          if (Q.correctRun >= 3 && s.tier < 3) {
+            s.tier++;
+            Q.correctRun = 0;
+            toast('Tu passes au palier ' + TIER[s.tier] + ' !');
+          }
+        } else {
+          Q.wrongRun++;
+          Q.correctRun = 0;
+          Q.expertRun = 0;
+          if (Q.wrongRun >= 2 && s.tier > 1) {
+            s.tier--;
+            Q.wrongRun = 0;
+          }
+        }
+      }
+      const okCount = Q.res.filter((x) => x.firstOk).length;
+      if (r.firstOk && okCount % 5 === 0 && p.set.fx === 'anime') {
+        confetti();
+        A.beep('win');
+      }
+      refreshCoins();
+    }
+    Q.i++;
+    if (Q.mode === 'train' && P().preset === 'aine' && Q.expertRun >= 3) Q.i = Q.total;
+    save();
+    if (Q.i >= Q.total) finishSession();
+    else scrQuiz();
+  }
+  ACT.quizQuit = () => {
+    if (Q && Q.res.length && Q.mode !== 'test' && Q.mode !== 'express') finishSession();
+    else go(Q && Q.code ? scrNotion : scrHome, Q && Q.code);
+  };
+
+  function attemptLog(mode, code, score, n) {
+    const p = P();
+    p.attempts.push({ c: code, m: mode, d: today(), dur: Math.round((Date.now() - Q.t0) / 1000), s: score, n, t: NS(code).tier });
+    if (p.attempts.length > 600) p.attempts.splice(0, p.attempts.length - 600);
+  }
+  function applyStars(code, newStars) {
+    const s = NS(code);
+    if (newStars > s.stars) {
+      P().starLog.push({ d: today(), n: newStars - s.stars, c: code });
+      s.stars = newStars;
+    }
+  }
+  function reviewResult(code, ok) {
+    const s = NS(code);
+    let coins = 0;
+    if (ok) {
+      s.step = Math.min(s.step + 1, REVIEW_DAYS.length - 1);
+      s.next = addDays(today(), REVIEW_DAYS[s.step]);
+      coins = addCoins(Math.round(10 * P().set.coinScale), 'révision ' + code);
+    } else {
+      if (s.stars > 1) {
+        s.stars--;
+        P().starLog.push({ d: today(), n: -1, c: code });
+      }
+      s.step = 0;
+      s.next = addDays(today(), REVIEW_DAYS[0]);
+    }
+    return coins;
+  }
+
+  function finishSession() {
+    const p = P();
+    const res = Q.res;
+    const out = { mode: Q.mode, code: Q.code, lines: [], coins: Q.coins, badges: [], msg: '', title: '', res };
+    const n = A.notion(Q.code);
+    const s = NS(Q.code);
+    if (Q.mode === 'test' || Q.mode === 'express') {
+      const val = res.reduce((s2, r) => s2 + (r.ok ? 1 : r.part || 0), 0);
+      const score = Math.round((val / res.length) * 100);
+      const passMin = Q.mode === 'express' ? 85 : 70;
+      s.tests++;
+      s.scores.push(score);
+      if (s.scores.length > 30) s.scores.shift();
+      attemptLog(Q.mode, Q.code, score, res.length);
+      out.score = score;
+      if (score >= passMin) {
+        const st = score >= 95 ? 3 : score >= 85 ? 2 : 1;
+        const before = s.stars;
+        const failsBefore = s.fails;
+        const wasBest = s.best;
+        let c = 0;
+        const parts = [];
+        if (s.coinDay !== today()) {
+          c += 20;
+          parts.push('Test réussi : 20');
+          if (st >= 2 && before < 2) {
+            c += 15;
+            parts.push('Deuxième étoile : +15');
+          }
+          if (st >= 3 && before < 3) {
+            c += 25;
+            parts.push('Troisième étoile : +25');
+          }
+          if (wasBest > 0 && score > wasBest) {
+            c += 10;
+            parts.push('Record battu : +10');
+          }
+          if (failsBefore >= 2 && before === 0) {
+            c += 15;
+            parts.push('Persévérance : +15');
+          }
+          const ahead = Math.max(0, A.levelIndex(n.level) - A.levelIndex(p.cls));
+          if (ahead) {
+            const b = Math.round(c * Math.min(1.5, 0.5 * ahead));
+            c += b;
+            parts.push(`Au-dessus de ta classe : +${b}`);
+          }
+          c = Math.round(c * p.set.coinScale);
+          s.coinDay = today();
+        } else parts.push('Pièces de ce test déjà gagnées aujourd’hui');
+        out.coins += addCoins(c, 'test ' + Q.code);
+        out.lines = parts;
+        if (failsBefore >= 3) p.flags.tenace = true;
+        if (score === 100) p.flags.perfect = true;
+        applyStars(Q.code, st);
+        s.best = Math.max(s.best, score);
+        s.passes++;
+        s.fails = 0;
+        s.firstFail = null;
+        if (!s.next || before === 0) {
+          s.step = 0;
+          s.next = addDays(today(), REVIEW_DAYS[0]);
+        }
+        if (Q.mode === 'express' && !s.lesson) s.lesson = today();
+        out.title = st === 3 ? 'Incroyable !' : st === 2 ? 'Très bien !' : 'Test réussi !';
+        out.pass = true;
+        out.stars = s.stars;
+      } else {
+        out.pass = false;
+        if (Q.mode === 'express') {
+          out.title = 'Pas encore, mais tu as essayé !';
+          out.msg = 'Pour valider d’un coup, il faut 85 %. La leçon et l’entraînement t’attendent : tu vas y arriver.';
+          out.next = s.lesson ? 'train' : 'lesson';
+        } else {
+          s.fails++;
+          if (!s.firstFail) s.firstFail = today();
+          out.title = 'Pas encore, mais ça vient !';
+          if (s.fails === 1) {
+            out.msg = 'Continue à t’entraîner sur les questions ratées, puis retente le test.';
+            out.next = 'train';
+          } else if (s.fails === 2) {
+            s.ver++;
+            s.tier = 1;
+            out.msg = 'On revoit la leçon avec d’autres exemples, puis on repart au palier Découverte.';
+            out.next = 'lesson';
+          } else {
+            const weak = n.prereq.filter(inProto).sort((a, b) => NS(a).stars - NS(b).stars)[0];
+            s.tier = 1;
+            out.msg = weak ? `Une petite révision de « ${A.notion(weak).short} » va t’aider, puis tu retenteras.` : 'On reprend tranquillement au palier Découverte, puis tu retenteras.';
+            out.next = weak ? 'review:' + weak : 'train';
+          }
+        }
+      }
+    } else if (Q.mode === 'review') {
+      const okN = res.filter((r) => r.firstOk).length;
+      const val = res.reduce((s2, r) => s2 + (r.firstOk ? 1 : r.part ? r.part * 0.8 : 0), 0);
+      const ok = val >= res.length * 0.75;
+      attemptLog('review', Q.code, Math.round((okN / res.length) * 100), res.length);
+      out.coins += reviewResult(Q.code, ok);
+      out.title = ok ? 'Révision réussie !' : 'Révision à refaire';
+      out.msg = ok ? `Prochaine révision le ${A.frDate(s.next)}.` : 'Une étoile s’est envolée, mais tu peux la regagner au prochain test. Rien n’est bloqué.';
+    } else {
+      // entraînement ou séance du jour
+      s.series++;
+      const main = Q.mode === 'seance' ? res.slice(Q.reviewN) : res;
+      const okN = main.filter((r) => r.firstOk).length;
+      attemptLog(Q.mode, Q.code, main.length ? Math.round((okN / main.length) * 100) : 0, main.length);
+      if (Q.mode === 'seance' && Q.reviewN && res.length >= Q.reviewN) {
+        const rok = res.slice(0, Q.reviewN).reduce((s2, r) => s2 + (r.firstOk ? 1 : r.part ? r.part * 0.8 : 0), 0) >= Q.reviewN * 0.6;
+        out.coins += reviewResult(Q.reviewCode, rok);
+        out.lines.push(rok ? `Révision de « ${A.notion(Q.reviewCode).short} » réussie : +10` : `Révision de « ${A.notion(Q.reviewCode).short} » à refaire bientôt`);
+      }
+      out.title = okN === main.length ? 'Sans faute !' : okN >= main.length * 0.6 ? 'Bien joué !' : 'Bel effort !';
+      out.okN = okN;
+      out.total = main.length;
+      if (P().preset === 'aine' && Q.expertRun >= 3 && s.stars < 3) out.offerTest = true;
+    }
+    // dictées : exercices ciblés selon les erreurs commises
+    const tally = {};
+    for (const r of res) if (r.q.form === 'dictee' && r.err && r.err.all) for (const e of r.err.all) if (e.notion && e.notion !== r.q.code) tally[e.notion] = (tally[e.notion] || 0) + 1;
+    out.targets = Object.entries(tally)
+      .sort((a, b) => b[1] - a[1])
+      .map(([c, k]) => ({ c, k }))
+      .filter((t) => A.notion(t.c));
+    out.badges = checkBadges();
+    save();
+    R0 = out;
+    go(scrResult);
+  }
+
+  let R0 = null;
+  function scrResult() {
+    const r = R0,
+      p = P();
+    const n = A.notion(r.code);
+    const isTest = r.mode === 'test' || r.mode === 'express';
+    if (r.pass || r.badges.length || (r.okN && r.okN === r.total)) {
+      if (p.set.fx === 'anime') confetti();
+      A.beep('win');
+    }
+    const corr = isTest
+      ? `<details class="corrlist" ${r.pass ? '' : 'open'}><summary>Voir la correction (${r.res.filter((x) => x.ok).length} sur ${r.res.length})</summary>${r.res
+          .map((x) => (x.q.fbHTML ? `<div class="cl ${x.ok ? 'ok' : 'ko'}"><p>${esc(x.q.text)}</p>${x.ok ? `<p>${esc(x.q.dict)}</p>` : x.q.fbHTML(x.resp, true)}</div>` : `<div class="cl ${x.ok ? 'ok' : 'ko'}"><p>${esc(x.q.text)}</p><p>Ta réponse : <b>${esc(A.respText(x.q, x.resp))}</b>${x.ok ? '' : ` · bonne réponse : <b>${esc(A.answerText(x.q))}</b>`}</p>${x.ok ? '' : `<p class="small">${esc(x.q.solution)}</p>`}</div>`))
+          .join('')}</details>`
+      : '';
+    let btns = '';
+    if (r.mode === 'seance') btns = p.preset === 'cadet' ? '<button class="btn" data-act="house">Dépenser mes pièces</button><button class="btn ghost" data-act="home">Faire une pause</button>' : '<button class="btn" data-act="seance">Encore une séance</button><button class="btn ghost" data-act="house">Ma chambre</button>';
+    else if (r.next === 'lesson') btns = `<button class="btn" data-act="lesson" data-arg="${r.code}">Revoir la leçon</button>`;
+    else if (r.next && r.next.startsWith('review:')) btns = `<button class="btn" data-act="train" data-arg="${r.next.slice(7)}">Réviser « ${esc(A.notion(r.next.slice(7)).short)} »</button><button class="btn ghost" data-act="train" data-arg="${r.code}">S’entraîner ici</button>`;
+    else if (r.next === 'train' || r.mode === 'train') btns = `<button class="btn" data-act="train" data-arg="${r.code}">Encore 5 questions</button>${r.offerTest || (r.mode === 'train' && NS(r.code).series >= 2 && NS(r.code).stars === 0) ? `<button class="btn" data-act="test" data-arg="${r.code}">Passer le test</button>` : ''}`;
+    const targets = (r.targets || []).filter((t) => stateOf(A.notion(t.c)) !== 'locked').slice(0, 3);
+    const tgt = targets.length
+      ? `<section class="panel tgt"><h2>Pour progresser en dictée</h2><p>Tes erreurs montrent ce qu’il faut travailler :</p><div class="rbtns">${targets.map((t) => `<button class="btn" data-act="${NS(t.c).lesson ? 'train' : 'lesson'}" data-arg="${t.c}">${esc(A.notion(t.c).short)} <small>(${t.k} erreur${t.k > 1 ? 's' : ''})</small></button>`).join('')}</div></section>`
+      : '';
+    if (r.coins > 0 || isTest) btns += '<button class="btn ghost" data-act="house">Ma chambre</button>';
+    btns += `<button class="btn ghost" data-act="notion" data-arg="${r.code}">Retour à la notion</button>`;
+    app.innerHTML = `${topbar('Résultat')}<main class="result">
+      <section class="rcard">
+        <h1 class="big">${esc(r.title)}</h1>
+        ${isTest ? `<p class="score">${r.score} %</p>${r.pass ? stars(r.stars) : ''}` : r.total ? `<p class="score">${r.okN} / ${r.total}</p><p>bonnes réponses du premier coup</p>` : ''}
+        ${r.msg ? `<p>${esc(r.msg)}</p>` : ''}
+        <p class="earn">${coinIcon} <b>+${r.coins}</b> pièces</p>
+        ${r.lines.length ? `<ul class="lines">${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${r.badges.map((b) => `<div class="newbadge"><span class="bdg">${badgeSVG(b.id, true)}</span><div><b>Nouveau badge : ${esc(b.name)}</b><p>${esc(b.desc)}${b.gift ? ` · cadeau pour ta chambre : ${esc(A.item(b.gift).name)}` : ''}</p></div></div>`).join('')}
+        ${r.offerTest ? '<p class="note">Tu réussis tout au palier Expert : tu peux passer le test !</p>' : ''}
+      </section>
+      ${tgt}
+      ${corr}
+      <div class="rbtns">${btns}</div>
+    </main>`;
+    A.speak(r.title + (r.msg ? ' ' + r.msg : '') + (r.coins ? ` Tu gagnes ${r.coins} pièces.` : ''));
+  }
+
+  /* ===================== Badges ===================== */
+  const badgeSVG = (id, on) => {
+    const i = BADGES.findIndex((b) => b.id === id);
+    const cols = ['#ff6b4a', '#f4b400', '#2f9c95', '#5a8fd6', '#9a6fd0', '#e0675a', '#4fae7a'];
+    const c = on ? cols[i % cols.length] : '#9aa3a6';
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M20 40 L14 60 L24 55 L30 62 L32 44Z M44 40 L50 60 L40 55 L34 62 L32 44Z" fill="${on ? '#d9534f' : '#c7c7c7'}" opacity="${on ? 1 : 0.5}"/><circle cx="32" cy="28" r="22" fill="${c}" opacity="${on ? 1 : 0.35}"/><circle cx="32" cy="28" r="16" fill="none" stroke="#fff" stroke-width="3" opacity="${on ? 0.9 : 0.5}"/><text x="32" y="35" font-size="18" font-weight="800" text-anchor="middle" fill="#fff">${on ? '★' : '?'}</text></svg>`;
+  };
+  function scrBadges() {
+    const p = P();
+    app.innerHTML = `${topbar('Mes badges')}<main class="badges"><div class="bgrid">${BADGES.map((b) => {
+      const on = !!p.badges[b.id];
+      return `<div class="badge ${on ? 'on' : ''}">${badgeSVG(b.id, on)}<b>${esc(b.name)}</b><span>${esc(b.desc)}</span>${b.gift ? `<em>Cadeau : ${esc(A.item(b.gift).name)}</em>` : ''}${on ? `<small>Obtenu le ${A.frDate(p.badges[b.id])}</small>` : ''}</div>`;
+    }).join('')}</div></main>`;
+  }
+
+  /* ===================== Maison ===================== */
+  let H = { tab: 'meubles', cat: 'tout', sel: -1, placing: null, heroPos: {}, anim: 0, bubble: '' };
+  const HP = () => A.house.norm(P().house);
+  const RM = () => A.house.room(P().house);
+  const heroOf = (h) => {
+    const room = A.house.room(h);
+    const key = P().id + ':' + h.cur;
+    let hp = H.heroPos[key];
+    if (!hp || A.house.blocked(room).has(hp.x + ',' + hp.y)) {
+      const [x, y] = A.house.spawn(room);
+      hp = H.heroPos[key] = { x, y, fx: x, fy: y, dir: 0, ph: 0 };
+    }
+    return hp;
+  };
+  const roomSVG = () => {
+    const h = HP(),
+      hp = heroOf(h);
+    const target = H.placing ? A.item(H.placing.id).kind : null;
+    return A.house.render(A.house.room(h), { sel: H.sel, target, hero: { ...hp, perso: h.perso, bubble: H.bubble } });
+  };
+  const drawRoom = () => {
+    const el = $('#room');
+    if (el) el.innerHTML = roomSVG();
+  };
+  const swatches = (key, list) => `<div class="swl">${list.map((c, i) => `<button class="swb ${HP().perso[key] === i ? 'on' : ''}" style="background:${c}" data-act="perso" data-arg="${key},${i}" aria-label="couleur ${i + 1}"></button>`).join('')}</div>`;
+  function scrHouse() {
+    const p = P(),
+      h = HP(),
+      room = A.house.room(h),
+      rt = A.roomType(room.type),
+      out = !!rt.out;
+    const stockIds = Object.keys(h.stock).filter((k) => h.stock[k] > 0 && A.item(k));
+    const target = H.placing ? A.item(H.placing.id).kind : null;
+    const selObj = H.sel >= 0 ? room.placed[H.sel] : null;
+    const selIt = selObj && A.item(selObj.id);
+    const tabs = { meubles: 'Meubles', deco: out ? 'Sol' : 'Murs et sols', perso: 'Mon personnage', pieces: 'Pièces', stock: `Mes objets (${stockIds.reduce((s, k) => s + h.stock[k], 0)})` };
+    let panel = '';
+    if (H.tab === 'meubles') {
+      const items = A.CATALOG.filter((c) => !c.badge && (H.cat === 'tout' || c.cat === H.cat));
+      panel = `<div class="cats">${A.SHOPCATS.map(([k, v]) => `<button class="${H.cat === k ? 'on' : ''}" data-act="hcat" data-arg="${k}">${v}</button>`).join('')}</div>
+        <div class="shop">${items.map((c) => `<div class="item">${A.house.preview(c.id)}<b>${esc(c.name)}</b>${c.colors ? `<span class="small">${c.colors.length} couleurs</span>` : ''}<button class="btn sm" data-act="buy" data-arg="${c.id}" ${p.coins < c.price || (out && c.kind === 'wall') ? 'disabled' : ''}>${coinIcon} ${c.price}</button></div>`).join('')}</div>
+        ${out ? '<p class="small">Les objets muraux ne se posent pas dans le jardin.</p>' : ''}`;
+    } else if (H.tab === 'deco') {
+      const floors = A.FLOORS.filter((f) => !!f.out === out);
+      const look = (list, owned, cur, buyAct, setAct, sw) => list.map((w) => `<div class="item">${sw(w)}<b>${esc(w.name)}</b>${h[owned].includes(w.id) ? `<button class="btn sm ${cur === w.id ? 'ghost' : ''}" data-act="${setAct}" data-arg="${w.id}">${cur === w.id ? 'Choisi' : 'Choisir'}</button>` : `<button class="btn sm" data-act="${buyAct}" data-arg="${w.id}" ${p.coins < w.price ? 'disabled' : ''}>${coinIcon} ${w.price}</button>`}</div>`).join('');
+      panel = `${out ? '' : `<h3>Murs</h3><div class="shop sw">${look(A.WALLS, 'walls', room.wall, 'buywall', 'wall', (w) => `<span class="swatch" style="background:${w.stripes ? `repeating-linear-gradient(90deg,${w.a} 0 10px,${w.stripes} 10px 20px)` : w.bricks ? `repeating-linear-gradient(0deg,${w.a} 0 9px,#9c4f38 9px 11px)` : `linear-gradient(90deg,${w.a} 50%,${w.b} 50%)`}"></span>`)}</div>`}
+      <h3>Sols</h3><div class="shop sw">${look(floors, 'floors', room.floor, 'buyfloor', 'floor', (f) => `<span class="swatch" style="background:repeating-linear-gradient(45deg,${f.a} 0 12px,${f.b} 12px 24px)"></span>`)}</div>`;
+    } else if (H.tab === 'perso') {
+      const pe = h.perso;
+      panel = `<div class="perso"><div class="persoBig">${A.house.persoPreview(pe, 150)}</div><div class="persoOpts">
+        <h3>Peau</h3>${swatches('skin', A.PERSO.skin)}
+        <h3>Cheveux</h3>${swatches('hair', A.PERSO.hair)}
+        <div class="cats">${A.PERSO.styles.map(([k, v]) => `<button class="${pe.style === k ? 'on' : ''}" data-act="perso" data-arg="style,${k}">${v}</button>`).join('')}</div>
+        <h3>Haut</h3>${swatches('shirt', A.PERSO.shirt)}
+        <h3>Pantalon</h3>${swatches('pants', A.PERSO.pants)}</div></div>
+        <h3>Accessoires</h3><div class="shop">${A.PERSO.hats.map((x) => `<div class="item">${A.house.persoPreview({ ...pe, hat: x.id }, 80)}<b>${esc(x.name)}</b>${h.hats.includes(x.id) ? `<button class="btn sm ${pe.hat === x.id ? 'ghost' : ''}" data-act="perso" data-arg="hat,${x.id}">${pe.hat === x.id ? 'Porté' : 'Mettre'}</button>` : `<button class="btn sm" data-act="buyhat" data-arg="${x.id}" ${p.coins < x.price ? 'disabled' : ''}>${coinIcon} ${x.price}</button>`}</div>`).join('')}</div>`;
+    } else if (H.tab === 'pieces') {
+      panel = `<div class="shop rooms">${A.ROOMTYPES.map((r) => {
+        const idx = h.rooms.findIndex((x) => x.type === r.type);
+        return `<div class="item">${A.house.roomPreview(r.type)}<b>${esc(r.name)}</b>${idx >= 0 ? `<button class="btn sm ${idx === h.cur ? 'ghost' : ''}" data-act="hroom" data-arg="${idx}">${idx === h.cur ? 'Tu y es' : 'Y aller'}</button>` : `<button class="btn sm" data-act="buyroom" data-arg="${r.type}" ${p.coins < r.price ? 'disabled' : ''}>${coinIcon} ${r.price}</button>`}</div>`;
+      }).join('')}</div>`;
+    } else panel = stockIds.length ? `<div class="shop">${stockIds.map((k) => `<div class="item">${A.house.preview(k)}<b>${esc(A.item(k).name)}${h.stock[k] > 1 ? ' × ' + h.stock[k] : ''}</b><button class="btn sm" data-act="place" data-arg="${k}" ${out && A.item(k).kind === 'wall' ? 'disabled' : ''}>Placer</button></div>`).join('')}</div>` : '<p class="small">Tes objets achetés et pas encore placés apparaîtront ici.</p>';
+    const roomTabs = h.rooms.length > 1 ? `<div class="roomtabs">${h.rooms.map((r, i) => `<button class="${i === h.cur ? 'on' : ''}" data-act="hroom" data-arg="${i}">${esc(A.roomType(r.type).name)}</button>`).join('')}</div>` : '';
+    app.innerHTML = `${topbar('Ma maison')}<main class="house">
+      <section class="room ${H.placing ? 'placing' : ''}">
+        ${roomTabs}
+        <div class="roomsvg" id="room">${roomSVG()}</div>
+        <div class="rbar">${H.placing ? `<span>Touche ${target === 'wall' ? 'un mur' : 'le sol'} pour poser : <b>${esc(A.item(H.placing.id).name)}</b></span>${target === 'floor' ? '<button class="btn sm ghost" data-act="hrot">Tourner</button>' : ''}<button class="btn sm ghost" data-act="hcancel">Annuler</button>` : selObj ? `<span><b>${esc(selIt.name)}</b></span>${selIt.colors ? '<button class="btn sm" data-act="hcolor">Couleur</button>' : ''}${selIt.kind === 'floor' ? '<button class="btn sm" data-act="hturn">Tourner</button>' : ''}<button class="btn sm" data-act="hmove">Déplacer</button><button class="btn sm ghost" data-act="hstore">Ranger</button>` : '<span class="small">Touche le sol pour faire marcher ton personnage. Touche un objet pour le déplacer, le tourner ou changer sa couleur.</span>'}</div>
+      </section>
+      <section class="store">
+        <div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button class="${H.tab === k ? 'on' : ''}" data-act="htab" data-arg="${k}">${v}</button>`).join('')}</div>
+        ${panel}
+      </section>
+    </main>`;
+    $('#room').addEventListener('click', roomClick);
+  }
+  function roomClick(e) {
+    const room = RM();
+    const hit = e.target.closest('[data-hit]'),
+      wh = e.target.closest('[data-wall]'),
+      obj = e.target.closest('[data-k]'),
+      tile = e.target.closest('[data-tile]'),
+      hero = e.target.closest('[data-hero]');
+    if (H.placing) {
+      const it = A.item(H.placing.id);
+      if (hit && it.kind === 'floor') {
+        const [x, y] = hit.dataset.hit.split(',').map(Number);
+        if (!A.house.canPlace(room, it.id, x, y, H.placing.r, H.placing.from ?? -1)) return toast('Pas assez de place ici');
+        commitPlace({ id: it.id, x, y, r: H.placing.r, ...(H.placing.c ? { c: H.placing.c } : {}) });
+      } else if (wh && it.kind === 'wall') {
+        const [side, s] = wh.dataset.wall.split(',');
+        if (!A.house.canPlaceWall(room, side, Number(s), H.placing.from ?? -1)) return toast('Il y a déjà quelque chose ici');
+        commitPlace({ id: it.id, side, s: Number(s), ...(H.placing.c ? { c: H.placing.c } : {}) });
+      }
+      return;
+    }
+    if (hero) return heroHello();
+    if (obj) {
+      H.sel = Number(obj.dataset.k) === H.sel ? -1 : Number(obj.dataset.k);
+      return scrHouse();
+    }
+    if (tile) {
+      const [x, y] = tile.dataset.tile.split(',').map(Number);
+      if (H.sel >= 0) {
+        H.sel = -1;
+        scrHouse();
+      }
+      walkTo(x, y);
+    }
+  }
+  const HELLO = ['Salut !', 'Coucou !', 'Trop bien ici !', 'On joue ?', 'J’adore ma maison !', 'Youpi !'];
+  function heroHello() {
+    const hp = heroOf(HP());
+    if (hp.walking) return;
+    H.bubble = HELLO[Math.floor(Math.random() * HELLO.length)];
+    const t0 = performance.now();
+    const step = (t) => {
+      const el = $('#hero');
+      if (!el) return;
+      const k = (t - t0) / 450;
+      hp.jump = k < 1 ? Math.sin(k * Math.PI) * 14 : 0;
+      el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, 0, { jump: hp.jump, bubble: H.bubble });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    clearTimeout(H.bubbleT);
+    H.bubbleT = setTimeout(() => {
+      H.bubble = '';
+      const el = $('#hero');
+      if (el && !hp.walking) el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, 0);
+    }, 1800);
+  }
+  function walkTo(x, y) {
+    const h = HP(),
+      room = A.house.room(h),
+      hp = heroOf(h);
+    const path = A.house.path(room, [hp.x, hp.y], [x, y]);
+    if (!path) return toast('Ton personnage ne peut pas aller là');
+    if (path.length < 2) return heroHello();
+    const id = ++H.anim;
+    hp.walking = true;
+    let i = 0,
+      t0 = performance.now();
+    const SEG = 260; // ms par case
+    const startSeg = () => {
+      const [a, b] = [path[i], path[i + 1]];
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1];
+      hp.dir = dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
+      hp.depth = a[0] + a[1] >= b[0] + b[1] ? a : b;
+      hp.fx = a[0];
+      hp.fy = a[1];
+      drawRoom();
+    };
+    startSeg();
+    const step = (t) => {
+      if (id !== H.anim || !$('#hero')) {
+        hp.walking = false;
+        return;
+      }
+      let k = (t - t0) / SEG;
+      while (k >= 1 && i < path.length - 1) {
+        i++;
+        t0 += SEG;
+        k = (t - t0) / SEG;
+        hp.x = path[i][0];
+        hp.y = path[i][1];
+        if (i < path.length - 1) startSeg();
+      }
+      if (i >= path.length - 1) {
+        hp.fx = hp.x;
+        hp.fy = hp.y;
+        hp.depth = null;
+        hp.walking = false;
+        hp.ph = 0;
+        drawRoom();
+        return;
+      }
+      const a = path[i],
+        b = path[i + 1];
+      hp.fx = a[0] + (b[0] - a[0]) * k;
+      hp.fy = a[1] + (b[1] - a[1]) * k;
+      hp.ph = (i + k) / 2;
+      const el = $('#hero');
+      const [sx, sy] = A.house.heroScreen(hp.fx, hp.fy);
+      el.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`);
+      el.innerHTML = A.house.drawPerso(HP().perso, hp.dir, hp.ph, { bubble: H.bubble });
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function commitPlace(obj) {
+    const h = HP(),
+      room = A.house.room(h);
+    if (H.placing.from !== undefined) room.placed[H.placing.from] = obj;
+    else {
+      room.placed.push(obj);
+      h.stock[obj.id]--;
+    }
+    H.placing = null;
+    H.sel = -1;
+    save();
+    scrHouse();
+  }
+  ACT.htab = (k) => {
+    H.tab = k;
+    scrHouse();
+  };
+  ACT.hcat = (k) => {
+    H.cat = k;
+    scrHouse();
+  };
+  ACT.buy = (id) => {
+    const p = P(),
+      it = A.item(id);
+    if (p.coins < it.price) return;
+    p.coins -= it.price;
+    p.ledger.push({ d: today(), n: -it.price, why: 'achat ' + it.name });
+    HP().stock[id] = (HP().stock[id] || 0) + 1;
+    save();
+    toast(it.name + ' acheté ! Choisis où le poser.');
+    ACT.place(id);
+  };
+  ACT.place = (id) => {
+    H.placing = { id, r: 0 };
+    H.sel = -1;
+    scrHouse();
+    $('#room').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  ACT.hrot = () => {
+    H.placing.r = H.placing.r ? 0 : 1;
+    toast(H.placing.r ? 'Tourné' : 'Sens normal');
+  };
+  ACT.hcancel = () => {
+    H.placing = null;
+    scrHouse();
+  };
+  ACT.hturn = () => {
+    const room = RM(),
+      o = room.placed[H.sel];
+    const r = o.r ? 0 : 1;
+    if (A.house.canPlace(room, o.id, o.x, o.y, r, H.sel)) {
+      o.r = r;
+      save();
+      scrHouse();
+    } else toast('Pas assez de place pour le tourner');
+  };
+  ACT.hcolor = () => {
+    const o = RM().placed[H.sel],
+      it = A.item(o.id);
+    const cs = it.colors;
+    o.c = cs[(cs.indexOf(o.c || it.color) + 1) % cs.length];
+    save();
+    scrHouse();
+  };
+  ACT.hmove = () => {
+    const o = RM().placed[H.sel];
+    H.placing = { id: o.id, r: o.r || 0, from: H.sel, c: o.c };
+    H.sel = -1;
+    scrHouse();
+  };
+  ACT.hstore = () => {
+    const h = HP(),
+      room = A.house.room(h),
+      o = room.placed[H.sel];
+    room.placed.splice(H.sel, 1);
+    h.stock[o.id] = (h.stock[o.id] || 0) + 1;
+    H.sel = -1;
+    save();
+    scrHouse();
+  };
+  ACT.hroom = (i) => {
+    HP().cur = Number(i);
+    H.sel = -1;
+    H.placing = null;
+    H.anim++;
+    save();
+    scrHouse();
+  };
+  ACT.buyroom = (type) => {
+    const p = P(),
+      h = HP(),
+      rt = A.roomType(type);
+    if (p.coins < rt.price || h.rooms.some((r) => r.type === type)) return;
+    p.coins -= rt.price;
+    p.ledger.push({ d: today(), n: -rt.price, why: 'nouvelle pièce : ' + rt.name });
+    h.rooms.push({ type, placed: [], wall: rt.wall, floor: rt.floor });
+    if (!h.walls.includes(rt.wall)) h.walls.push(rt.wall);
+    if (!h.floors.includes(rt.floor)) h.floors.push(rt.floor);
+    h.cur = h.rooms.length - 1;
+    H.tab = 'meubles';
+    H.cat = rt.type === 'jardin' ? 'jardin' : rt.type === 'cuisine' ? 'cuisine' : rt.type === 'salon' ? 'salon' : rt.type === 'jeux' ? 'jeux' : 'tout';
+    save();
+    toast(rt.name + ' débloqué !');
+    scrHouse();
+  };
+  const buyLook = (list, key, owned, id) => {
+    const p = P(),
+      h = HP(),
+      it = list.find((x) => x.id === id);
+    if (p.coins < it.price) return;
+    p.coins -= it.price;
+    p.ledger.push({ d: today(), n: -it.price, why: 'achat ' + it.name });
+    h[owned].push(id);
+    A.house.room(h)[key] = id;
+    save();
+    scrHouse();
+  };
+  ACT.buywall = (id) => buyLook(A.WALLS, 'wall', 'walls', id);
+  ACT.buyfloor = (id) => buyLook(A.FLOORS, 'floor', 'floors', id);
+  ACT.wall = (id) => {
+    RM().wall = id;
+    save();
+    scrHouse();
+  };
+  ACT.floor = (id) => {
+    RM().floor = id;
+    save();
+    scrHouse();
+  };
+  ACT.perso = (arg) => {
+    const [k, v] = arg.split(',');
+    const pe = HP().perso;
+    pe[k] = k === 'style' || k === 'hat' ? v : Number(v);
+    save();
+    scrHouse();
+  };
+  ACT.buyhat = (id) => {
+    const p = P(),
+      h = HP(),
+      x = A.PERSO.hats.find((y) => y.id === id);
+    if (p.coins < x.price || h.hats.includes(id)) return;
+    p.coins -= x.price;
+    p.ledger.push({ d: today(), n: -x.price, why: 'achat ' + x.name });
+    h.hats.push(id);
+    h.perso.hat = id;
+    save();
+    toast(x.name + ' acheté !');
+    scrHouse();
+  };
+
+  /* ===================== Tableau de bord ===================== */
+  function levelInfo(sub) {
+    const p = P();
+    const byLevel = A.LEVELS.map((l) => {
+      const ns = sub.notions.filter((n) => n.level === l);
+      const ok = ns.filter((n) => NS(n.code).stars >= 1).length;
+      return { l, total: ns.length, ok, frac: ns.length ? ok / ns.length : null };
+    }).filter((x) => x.total);
+    let reached = null;
+    for (const x of byLevel) {
+      if (x.frac >= 0.8) reached = x;
+      else break;
+    }
+    const nextL = byLevel.find((x) => x.frac < 0.8);
+    return { byLevel, reached, nextL };
+  }
+  ACT.dash = (id) => go(scrDash, id || CUR);
+  function scrDash(id) {
+    const p = P();
+    const sub = A.subject(id || CUR);
+    CUR = sub.id;
+    const codes = new Set(sub.notions.map((n) => n.code));
+    const li = levelInfo(sub);
+    const head = li.reached ? `Niveau ${li.reached.l}${li.nextL ? `, ${Math.round(li.nextL.frac * 100)} % du ${li.nextL.l}` : ''}` : `En route vers le ${li.nextL.l} : ${Math.round(li.nextL.frac * 100)} %`;
+    const gauge = li.nextL ? li.nextL.frac : 1;
+    const doms = sub.domains.filter((d) => sub.notions.some((n) => n.domain === d.id));
+    // courbe : étoiles cumulées par semaine
+    const start = p.created;
+    const weeks = Math.max(1, Math.floor(daysBetween(start, today()) / 7) + 1);
+    const pts = [];
+    let cum = 0;
+    for (let w = 0; w < weeks; w++) {
+      const end = addDays(start, w * 7 + 6);
+      cum = p.starLog.filter((e) => e.d <= end && codes.has(e.c)).reduce((s, e) => s + e.n, 0);
+      pts.push(cum);
+    }
+    const st = streakInfo();
+    const bestTest = Object.entries(p.notions)
+      .filter(([c]) => codes.has(c))
+      .reduce((b, [c, s]) => (s.best > (b ? b.v : -1) ? { c, v: s.best } : b), null);
+    const adv = sub.notions.filter((n) => NS(n.code).stars >= 1).sort((a, b) => A.levelIndex(b.level) - A.levelIndex(a.level) || NS(b.code).stars - NS(a.code).stars)[0];
+    const next = sub.notions.filter((n) => ['new', 'progress', 'review'].includes(stateOf(n)) || (stateOf(n) === 'mastered' && NS(n.code).stars < 3)).sort((a, b) => ({ review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(a)] - { review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(b)])).slice(0, 3);
+    const tabs = ACTIVE().length > 1 ? `<div class="tabs">${ACTIVE().map((s) => `<button class="${s.id === sub.id ? 'on' : ''}" data-act="dash" data-arg="${s.id}">${esc(s.name)}</button>`).join('')}</div>` : '';
+    app.innerHTML = `${topbar('Mes progrès')}<main class="dash">${tabs}
+      <section class="lvl"><div><span class="tag">Niveau ${esc(sub.name.toLowerCase())}</span><h1 class="big">${esc(head)}</h1><div class="gauge"><i style="width:${Math.round(gauge * 100)}%"></i></div>
+      <p class="small">${li.byLevel.map((x) => `${x.l} : ${x.ok} notion${x.ok > 1 ? 's' : ''} sur ${x.total}`).join(' · ')} (pour l’instant : ${sub.notions.length} notions ouvertes, d’autres arrivent)</p></div></section>
+      <section class="grid2">
+        <div class="panel"><h2>Par domaine</h2>${doms
+          .map((d) => {
+            const ns = sub.notions.filter((n) => n.domain === d.id);
+            const ok = ns.filter((n) => NS(n.code).stars >= 1).length;
+            const stc = ns.reduce((s, n) => s + NS(n.code).stars, 0);
+            return `<div class="drow" style="--dc:var(${d.color})"><b>${d.name}</b><div class="dbar"><i style="width:${(ok / ns.length) * 100}%"></i></div><span>${ok}/${ns.length} · ${stc} ★ sur ${ns.length * 3}</span></div>`;
+          })
+          .join('')}</div>
+        <div class="panel"><h2>Mes étoiles, semaine après semaine</h2><svg id="curve" class="curve" role="img" aria-label="Étoiles cumulées par semaine"></svg></div>
+      </section>
+      <section class="grid3">
+        <div class="panel rec"><span>Meilleure série</span><b>${st.best} jour${st.best > 1 ? 's' : ''}</b></div>
+        <div class="panel rec"><span>Meilleur test</span><b>${bestTest && bestTest.v ? bestTest.v + ' %' : '—'}</b><small>${bestTest && bestTest.v ? esc(A.notion(bestTest.c).short) : ''}</small></div>
+        <div class="panel rec"><span>Notion la plus avancée</span><b>${adv ? esc(adv.short) : '—'}</b><small>${adv ? adv.level : ''}</small></div>
+      </section>
+      <section class="panel"><h2>Prochaine étape</h2><div class="nexts">${next.length ? next.map((n) => `<button class="cell ${stateOf(n)}" data-act="notion" data-arg="${n.code}"><span class="tag">${STATE_LABEL[stateOf(n)]}</span><b>${esc(n.short)}</b>${stars(NS(n.code).stars)}</button>`).join('') : '<p>Tout est à 3 étoiles. Bravo !</p>'}</div></section>
+    </main>`;
+    const svg = $('#curve');
+    const draw = () => {
+      const W = svg.clientWidth || 300,
+        Ht = 160,
+        pad = 26;
+      const max = Math.max(...pts, sub.notions.length * 3);
+      const x = (i) => pad + (pts.length === 1 ? (W - pad * 2) / 2 : (i * (W - pad * 2)) / (pts.length - 1));
+      const y = (v) => Ht - pad - (v / max) * (Ht - pad * 2);
+      svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
+      const line = pts.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+      svg.innerHTML = `<line x1="${pad}" y1="${Ht - pad}" x2="${W - pad}" y2="${Ht - pad}" stroke="var(--line)" stroke-width="2"/>
+        ${pts.length > 1 ? `<polyline points="${line}" fill="none" stroke="var(--teal)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+        ${pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="var(--teal)"/>`).join('')}
+        <text x="${x(pts.length - 1)}" y="${y(pts[pts.length - 1]) - 12}" text-anchor="${pts.length > 1 ? 'end' : 'middle'}" font-size="15" font-weight="700" fill="currentColor">${pts[pts.length - 1]} ★</text>
+        <text x="${pad}" y="${Ht - 6}" font-size="12" fill="currentColor" opacity=".7">Semaine 1</text>
+        ${pts.length > 1 ? `<text x="${W - pad}" y="${Ht - 6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">Semaine ${pts.length}</text>` : ''}`;
+    };
+    const ro = new ResizeObserver(draw);
+    ro.observe(svg);
+  }
+
+  /* ===================== Vue parent ===================== */
+  let gate = '';
+  function scrGate() {
+    app.innerHTML = `${topbar('Espace parents')}<main class="gate"><p class="lead">Code parent</p><div class="pin">${[0, 1, 2, 3].map((i) => `<i class="${i < gate.length ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="pad small4">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-act="pin" data-arg="${d}">${d}</button>`).join('')}<button data-act="pin" data-arg="del">⌫</button><button data-act="pin" data-arg="0">0</button><span></span></div></main>`;
+  }
+  ACT.pin = (d) => {
+    if (d === 'del') gate = gate.slice(0, -1);
+    else gate += d;
+    if (gate.length === 4) {
+      if (gate === S.code) {
+        gate = '';
+        return go(scrParent);
+      }
+      gate = '';
+      toast('Code incorrect');
+    }
+    scrGate();
+  };
+  const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+  function scrParent() {
+    const p = P();
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
+    const maxD = Math.max(60, ...days.map((d) => p.days[d] || 0));
+    const errs = Object.values(p.errors).sort((a, b) => b.n - a.n).slice(0, 6);
+    const hard = ALLN().filter((n) => {
+      const s = NS(n.code);
+      return s.stars === 0 && s.firstFail && daysBetween(s.firstFail, today()) >= 7;
+    });
+    const odd = ALLN().filter((n) => {
+      const st = p.stats[n.code];
+      return st && st.ok + st.ko >= 15 && st.ko / (st.ok + st.ko) > 0.5;
+    });
+    app.innerHTML = `${topbar('Espace parents')}<main class="parent">
+      <section class="panel"><h2>Temps passé (7 derniers jours)</h2><div class="days">${days.map((d) => `<div class="dcol"><i style="height:${((p.days[d] || 0) / maxD) * 100}%"></i><span>${fmtMin(p.days[d] || 0)}</span><small>${A.parseDay(d).toLocaleDateString('fr-FR', { weekday: 'short' })}</small></div>`).join('')}</div></section>
+      ${ACTIVE()
+        .map(
+          (sub) => {
+            const row = (n) => {
+              const s = NS(n.code);
+              return `<tr><td>${esc(n.short)}</td><td>${s.stars}</td><td>${s.passes} / ${s.tests - s.passes}</td><td>${TIER[s.tier]}</td><td>${s.next && s.stars ? A.frDate(s.next) : '—'}</td></tr>`;
+            };
+            const head = '<table class="stack"><thead><tr><th>Notion</th><th>Étoiles</th><th>Tests réussis / ratés</th><th>Palier</th><th>Révision</th></tr></thead><tbody>';
+            const started = sub.notions.filter((n) => { const s = NS(n.code); return s.stars || s.tests || s.series || s.lesson; });
+            const rest = sub.notions.filter((n) => !started.includes(n));
+            return `<section class="panel"><h2>Notions : ${esc(sub.name)}</h2>${started.length ? head + started.map(row).join('') + '</tbody></table>' : '<p class="small">Aucune notion commencée pour l’instant.</p>'}${rest.length ? `<details><summary>${rest.length} notion${rest.length > 1 ? 's' : ''} pas encore commencée${rest.length > 1 ? 's' : ''}</summary>${head}${rest.map(row).join('')}</tbody></table></details>` : ''}</section>`;
+          }
+        )
+        .join('')}
+      <section class="grid2">
+        <div class="panel"><h2>Erreurs les plus fréquentes</h2>${errs.length ? `<ul class="errs">${errs.map((e) => `<li><b>${e.n} ×</b> ${esc(A.notion(e.code).short)} : ${esc(e.msg)}</li>`).join('')}</ul>` : '<p class="small">Aucune erreur typique repérée pour l’instant.</p>'}</div>
+        <div class="panel"><h2>À surveiller</h2>${hard.length ? `<p>En difficulté depuis plus d’une semaine : <b>${hard.map((n) => esc(n.short)).join(', ')}</b></p>` : '<p class="small">Aucune notion en difficulté depuis plus d’une semaine.</p>'}${odd.length ? `<p>Taux d’erreur anormal (plus de 50 %) : <b>${odd.map((n) => esc(n.short)).join(', ')}</b>. À signaler pour corriger les questions.</p>` : ''}</div>
+      </section>
+      <section class="panel"><h2>Réglages de ${esc(p.name)}</h2><div class="form">
+        <label>Prénom<input id="s-name" value="${esc(p.name)}" maxlength="16"></label>
+        <label>Classe<select id="s-cls">${A.LEVELS.map((l) => `<option ${p.cls === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Durée de la séance du jour<select id="s-seance">${[3, 5, 8, 10].map((m) => `<option value="${m}" ${p.set.seance === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label>
+        <label>Lecture des consignes<select id="s-read"><option value="1" ${p.set.autoRead ? 'selected' : ''}>Automatique</option><option value="0" ${!p.set.autoRead ? 'selected' : ''}>Sur demande (bouton haut-parleur)</option></select></label>
+        <label>Questions Défi<select id="s-defi">${[[0.1, 'Occasionnelles'], [0.3, 'Fréquentes'], [0, 'Aucune']].map(([v, l]) => `<option value="${v}" ${p.set.defi === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Retours après une réponse<select id="s-fx"><option value="anime" ${p.set.fx === 'anime' ? 'selected' : ''}>Animés et sonores</option><option value="sobre" ${p.set.fx === 'sobre' ? 'selected' : ''}>Sobres</option></select></label>
+        <label>Test express mis en avant<select id="s-exp"><option value="1" ${p.set.express ? 'selected' : ''}>Oui</option><option value="0" ${!p.set.express ? 'selected' : ''}>Non</option></select></label>
+        <label>Barème des pièces<select id="s-coin">${[0.5, 0.75, 1, 1.5, 2].map((v) => `<option value="${v}" ${p.set.coinScale === v ? 'selected' : ''}>× ${String(v).replace('.', ',')}</option>`).join('')}</select></label>
+        <label>Code parent (4 chiffres)<input id="s-code" inputmode="numeric" maxlength="4" value="${esc(S.code)}"></label>
+      </div><button class="btn" data-act="psave">Enregistrer les réglages</button></section>
+      <section class="panel"><h2>Sauvegarde</h2>
+        <p>Les progrès sont gardés sur cette tablette.${db ? ` Sauvegarde dans votre compte : <b id="cloudst">${esc(cloudState)}</b>` : ' Pensez à télécharger de temps en temps un fichier de sauvegarde : il permet de tout retrouver si la tablette est réinitialisée ou changée.'}</p>
+        <div class="rbtns">${db ? '<button class="btn" data-act="cloudnow">Sauvegarder maintenant</button>' : ''}<button class="btn" data-act="exportf">Télécharger la sauvegarde (tous les joueurs)</button><button class="btn ghost" data-act="importf">Restaurer depuis un fichier</button><button class="btn ghost" data-act="exportc">Copier la sauvegarde (texte)</button></div>
+        <input type="file" id="impf" accept=".json,application/json" hidden>
+        <details><summary>Importer une sauvegarde copiée</summary><textarea id="imp" rows="4" placeholder="Collez ici le texte de sauvegarde"></textarea><button class="btn sm" data-act="importc">Importer</button></details>
+      </section>
+      <section class="panel"><h2>Cette tablette</h2>
+        <p>Profil actif : <b>${esc(p.name)}</b> (${presetLabel(p.preset)}).</p>
+        <div class="rbtns"><button class="btn ghost" data-act="who">Changer de joueur</button>
+        <button class="btn ghost danger" data-act="reset">Remettre ce profil à zéro</button></div>
+        <div id="confirm"></div>
+      </section>
+    </main>`;
+  }
+  ACT.psave = () => {
+    const p = P();
+    p.name = $('#s-name').value.trim() || p.name;
+    p.cls = $('#s-cls').value;
+    p.set.seance = Number($('#s-seance').value);
+    p.set.autoRead = $('#s-read').value === '1';
+    p.set.defi = Number($('#s-defi').value);
+    p.set.fx = $('#s-fx').value;
+    p.set.express = $('#s-exp').value === '1';
+    p.set.coinScale = Number($('#s-coin').value);
+    const c = $('#s-code').value.trim();
+    if (/^\d{4}$/.test(c)) S.code = c;
+    else toast('Le code doit avoir 4 chiffres');
+    save();
+    toast('Réglages enregistrés');
+    scrParent();
+  };
+  ACT.cloudnow = async () => {
+    if (!db) return toast('Sauvegarde en ligne indisponible ici : utilisez « Copier la sauvegarde »');
+    dirty = true;
+    await cloudSave();
+    $('#cloudst').textContent = cloudState;
+  };
+  ACT.exportc = async () => {
+    const txt = JSON.stringify(P());
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('Sauvegarde copiée');
+    } catch (e) {
+      const ta = $('#imp');
+      ta.value = txt;
+      ta.closest('details').open = true;
+      ta.select();
+      toast('Sélectionnez le texte et copiez-le');
+    }
+  };
+  ACT.exportf = () => {
+    const d = new Date();
+    const data = JSON.stringify({ app: 'appli-garcons', v: 1, at: d.toISOString(), current: S.current, profiles: S.profiles });
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sauvegarde-${d.toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Fichier de sauvegarde téléchargé');
+  };
+  ACT.importf = () => {
+    const inp = $('#impf');
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      try {
+        const d = JSON.parse(await f.text());
+        const profs = d.profiles || (d.id && d.notions ? { [d.id]: d } : null);
+        if (!profs || !Object.values(profs).every((p) => p && p.id && p.notions)) throw 0;
+        for (const p of Object.values(profs)) {
+          p.updated = Date.now();
+          S.profiles[p.id] = p;
+        }
+        S.current = d.current && S.profiles[d.current] ? d.current : Object.keys(profs)[0];
+        save();
+        toast(`Sauvegarde restaurée : ${Object.keys(profs).length} joueur${Object.keys(profs).length > 1 ? 's' : ''}`);
+        go(scrHome);
+      } catch (e) {
+        toast('Ce fichier n’est pas une sauvegarde valide');
+      }
+    };
+    inp.value = '';
+    inp.click();
+  };
+  ACT.importc = () => {
+    try {
+      const p = JSON.parse($('#imp').value);
+      if (!p || !p.id || !p.notions) throw 0;
+      p.updated = Date.now();
+      S.profiles[p.id] = p;
+      S.current = p.id;
+      save();
+      toast('Sauvegarde importée');
+      go(scrHome);
+    } catch (e) {
+      toast('Ce texte n’est pas une sauvegarde valide');
+    }
+  };
+  ACT.reset = () => {
+    $('#confirm').innerHTML = `<div class="note">Tout effacer pour ${esc(P().name)} (pièces, étoiles, chambre) ? <button class="btn sm danger" data-act="reset2">Oui, effacer</button> <button class="btn sm ghost" data-act="parent">Annuler</button></div>`;
+  };
+  ACT.reset2 = () => {
+    const p = P();
+    S.profiles[p.id] = newProfile(p.id, p.preset, p.name, p.avatar);
+    save();
+    toast('Profil remis à zéro');
+    go(scrHome);
+  };
+
+  /* ===================== Démarrage ===================== */
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      save();
+      cloudSave();
+    } else {
+      lastTick = Date.now();
+      // retour sur l'appli : on reprend la progression faite sur un autre appareil
+      if (P() && screen && [scrHome, scrMap, scrDash, scrBadges, scrHouse].includes(screen.fn) && (await pullCloud(S.current))) {
+        save();
+        go(screen.fn, ...screen.args);
+      }
+    }
+  });
+  for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
+  ACT.who();
+  g.__app = { S, go, scrHome, ACT, get Q() { return Q; } };
+})(window);
