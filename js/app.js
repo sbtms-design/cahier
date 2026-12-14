@@ -619,7 +619,7 @@
     let locked = false;
     const sayText = q.say || q.text;
 
-    const numPad = `<div class="pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((d) => `<button data-k="${d}">${d}</button>`).join('')}<button data-k="del" aria-label="Effacer">⌫</button><button data-k="0">0</button>${q.form === 'posed' ? '<button data-k="clr">C</button>' : '<button data-k=",">,</button>'}${q.neg ? '<button data-k="neg" style="grid-column:1/-1" aria-label="Changer le signe">+ / −</button>' : ''}</div>`;
+    const numPad = `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}<button data-k="del" aria-label="Effacer">⌫</button><button data-k="0">0</button>${q.form === 'posed' ? '<button data-k="clr">C</button>' : '<button data-k=",">,</button>'}${q.neg ? '<button data-k="neg" style="grid-column:1/-1" aria-label="Changer le signe">+ / −</button>' : ''}</div>`;
     let input = '';
     if (q.form === 'num') input = `<div class="ans"><span class="box wide" data-f="0"></span>${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ''}</div>${numPad}`;
     else if (q.form === 'multi') input = `<div class="ans">${q.fields.map((f, i) => `<span class="box" data-f="${i}"></span><span class="unit">${esc(f.label)}</span>`).join('')}</div>${numPad}`;
