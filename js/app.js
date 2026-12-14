@@ -515,7 +515,7 @@
       <div class="trio">
         <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : '2 à 3 minutes, +5 pièces'}</span></button>
         <button class="act a2" data-act="train" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
-        <button class="act a3" data-act="test" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Test</b><span>${s.lesson ? `${nTest} questions, gagne des étoiles` : 'Après la leçon'}</span></button>
+        <button class="act a3" data-act="test" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Test</b><span>${nTest} questions, gagne des étoiles</span></button>
       </div>
       ${advice}
       <div class="extra">
