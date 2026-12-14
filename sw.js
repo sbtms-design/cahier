@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-13-geographie';
+const CACHE = 'appli-2026-12-14-zoo';
 const FILES = [
  "./",
  "css/app.css",
@@ -29,6 +29,7 @@ const FILES = [
  "js/maths-gpa.js",
  "js/maths-nc.js",
  "js/maths.js",
+ "js/zoo.js",
  "manifest.webmanifest"
 ];
 self.addEventListener('install', (e) => {

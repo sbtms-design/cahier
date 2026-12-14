@@ -395,3 +395,12 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 @media (orientation:portrait) and (max-width:600px){.hotel .hdock{left:6px;right:6px;transform:none}.hotel .hdock button{width:auto;flex:1;font-size:10px}}
 
 .choices.big .choice{font-size:46px;line-height:1.1;padding-top:10px;padding-bottom:10px}
+/* multiplicateur de pièces */
+.mult{display:inline-flex;align-items:center;justify-content:center;background:#ff7a1a;color:#fff;border-radius:99px;padding:1px 8px;font:800 15px/1.4 'Baloo 2',system-ui;margin-left:4px;box-shadow:0 2px 0 #c95a08}
+.mult.big{font-size:30px;padding:4px 16px;margin:0}
+.multinfo{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:800;font-size:15px;opacity:.9}
+.multinfo .mult{margin:0}
+.multup{display:flex;align-items:center;gap:14px;text-align:left;background:#fff4e6;border:3px solid #ff7a1a;border-radius:18px;padding:12px 16px;margin-top:14px;animation:multpop .6s ease-out}
+.multup p{margin:4px 0 0}
+@keyframes multpop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+.zload0{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 26px 'Baloo 2',system-ui;background:linear-gradient(#bfe6ff,#d9f2c4)}

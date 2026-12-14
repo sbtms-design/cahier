@@ -144,6 +144,34 @@
     if (p.ledger.length > 500) p.ledger.splice(0, p.ledger.length - 500);
     return n;
   };
+  /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
+  const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }];
+  const starTotal = () => Object.values(P().notions).reduce((t, n) => t + Math.max(0, n.stars || 0), 0);
+  const multLvl = () => {
+    const p = P();
+    const k = MULT.reduce((a, t, i) => (starTotal() >= t.at ? i : a), 0);
+    if (!(p.multLvl >= k)) {
+      if (p.multLvl !== undefined && k > 0) p.multUp = k;
+      p.multLvl = k;
+    }
+    return p.multLvl;
+  };
+  const multOf = () => MULT[multLvl()].m;
+  const fmtM = (m) => '×' + String(m).replace('.', ',');
+  const multLine = (base, m, n) => `${base} pièces ${fmtM(m)} = ${n}`;
+  // ajoute des pièces multipliées ; renvoie le total gagné et la ligne « 10 pièces ×2 = 20 »
+  const boosted = (base, why) => {
+    const m = multOf();
+    const n = Math.round(base * m);
+    addCoins(n, why);
+    return { n, line: m > 1 ? multLine(base, m, n) : '' };
+  };
+  const multBadge = () => `<span class="mult" title="Multiplicateur de pièces">${fmtM(multOf())}</span>`;
+  const multNext = () => {
+    const k = multLvl();
+    const nx = MULT[k + 1];
+    return nx ? { m: nx.m, left: Math.max(1, nx.at - starTotal()) } : null;
+  };
   const trainCoin = () => {
     const p = P();
     if (p.train.day !== today()) p.train = { day: today(), n: 0 };
@@ -252,6 +280,7 @@
   const ACT = {};
   const go = (fn, ...args) => {
     A.hush();
+    if (fn !== scrZoo && g.ZooGame && $('#zoohost')) g.ZooGame.close();
     screen = { fn, args };
     fn(...args);
     window.scrollTo(0, 0);
@@ -281,7 +310,7 @@
       <button class="back" data-act="${back}" aria-label="Retour"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>${esc(title)}</h1>
       <span class="who">${avatarSVG(p.avatar, 36)}<b>${esc(p.name)}</b></span>
-      <span class="coins" id="coins">${coinIcon}<b>${p.coins}</b></span>
+      <span class="coins" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span>
     </header>`;
   };
   const refreshCoins = () => {
@@ -415,7 +444,8 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
         <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
       </section>
@@ -567,8 +597,8 @@
     const s = NS(L.code);
     let msg = 'Leçon terminée !';
     if (!s.lesson) {
-      addCoins(5, 'leçon ' + L.code);
-      msg = 'Leçon terminée : +5 pièces';
+      const b = boosted(5, 'leçon ' + L.code);
+      msg = `Leçon terminée : +${b.n} pièces` + (b.line ? ` (${b.line})` : '');
     }
     s.lesson = today();
     const got = checkBadges();
@@ -961,7 +991,7 @@
 
   /* ===================== Séances : entraînement, test, express, révision, séance du jour ===================== */
   let Q = null; // séance en cours
-  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], coins: 0, streak: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
+  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], coins: 0, boostBase: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
   ACT.train = (code) => {
     Q = newSession('train', code, { total: sizeOf(code, 'train', 5) });
     go(scrQuiz);
@@ -1073,12 +1103,17 @@
     Q.res.push({ q, ...r });
     const isTest = Q.mode === 'test' || Q.mode === 'express';
     if (!isTest) {
-      if (r.ok) Q.coins += trainCoin();
+      const reviewing = (Q.mode === 'seance' && Q.i < Q.reviewN) || Q.mode === 'review';
+      // le multiplicateur compte pour les notions pas encore maîtrisées à 3 étoiles et pour les révisions
+      const boostable = reviewing || NS(q.code).stars < 3;
+      let got = 0;
+      if (r.ok) got += trainCoin();
       if (q.defi && r.firstOk) {
         p.defiOk++;
-        Q.coins += addCoins(2, 'défi');
+        got += addCoins(2, 'défi');
       }
-      const reviewing = (Q.mode === 'seance' && Q.i < Q.reviewN) || Q.mode === 'review';
+      Q.coins += got;
+      if (boostable) Q.boostBase += got;
       if (!reviewing) {
         const s = NS(q.code);
         if (r.firstOk) {
@@ -1128,15 +1163,20 @@
     if (newStars > s.stars) {
       P().starLog.push({ d: today(), n: newStars - s.stars, c: code });
       s.stars = newStars;
+      multLvl();
     }
   }
+  let lastReviewLine = '';
   function reviewResult(code, ok) {
+    lastReviewLine = '';
     const s = NS(code);
     let coins = 0;
     if (ok) {
       s.step = Math.min(s.step + 1, REVIEW_DAYS.length - 1);
       s.next = addDays(today(), REVIEW_DAYS[s.step]);
-      coins = addCoins(Math.round(10 * P().set.coinScale), 'révision ' + code);
+      const b = boosted(Math.round(10 * P().set.coinScale), 'révision ' + code);
+      coins = b.n;
+      lastReviewLine = b.line;
     } else {
       if (s.stars > 1) {
         s.stars--;
@@ -1196,6 +1236,13 @@
             parts.push(`Au-dessus de ta classe : +${b}`);
           }
           c = Math.round(c * p.set.coinScale);
+          // multiplicateur : pas pour un test d'une notion déjà à 3 étoiles
+          const m = before >= 3 ? 1 : multOf();
+          if (m > 1) {
+            const cm = Math.round(c * m);
+            parts.push('Multiplicateur : ' + multLine(c, m, cm));
+            c = cm;
+          }
           s.coinDay = today();
         } else parts.push('Pièces de ce test déjà gagnées aujourd’hui');
         out.coins += addCoins(c, 'test ' + Q.code);
@@ -1247,6 +1294,7 @@
       const ok = val >= res.length * 0.75;
       attemptLog('review', Q.code, Math.round((okN / res.length) * 100), res.length);
       out.coins += reviewResult(Q.code, ok);
+      if (ok && lastReviewLine) out.lines.push('Révision : ' + lastReviewLine);
       out.title = ok ? 'Révision réussie !' : 'Révision à refaire';
       out.msg = ok ? `Prochaine révision le ${A.frDate(s.next)}.` : 'Une étoile s’est envolée, mais tu peux la regagner au prochain test. Rien n’est bloqué.';
     } else {
@@ -1258,12 +1306,22 @@
       if (Q.mode === 'seance' && Q.reviewN && res.length >= Q.reviewN) {
         const rok = res.slice(0, Q.reviewN).reduce((s2, r) => s2 + (r.firstOk ? 1 : r.part ? r.part * 0.8 : 0), 0) >= Q.reviewN * 0.6;
         out.coins += reviewResult(Q.reviewCode, rok);
-        out.lines.push(rok ? `Révision de « ${A.notion(Q.reviewCode).short} » réussie : +10` : `Révision de « ${A.notion(Q.reviewCode).short} » à refaire bientôt`);
+        out.lines.push(rok ? `Révision de « ${A.notion(Q.reviewCode).short} » réussie : ${lastReviewLine || '+10'}` : `Révision de « ${A.notion(Q.reviewCode).short} » à refaire bientôt`);
       }
       out.title = okN === main.length ? 'Sans faute !' : okN >= main.length * 0.6 ? 'Bien joué !' : 'Bel effort !';
       out.okN = okN;
       out.total = main.length;
       if (P().preset === 'aine' && Q.expertRun >= 3 && s.stars < 3) out.offerTest = true;
+    }
+    // multiplicateur des pièces d'entraînement (notions pas encore maîtrisées et révisions)
+    if (Q.boostBase > 0) {
+      const m = multOf();
+      if (m > 1) {
+        const tot = Math.round(Q.boostBase * m);
+        addCoins(tot - Q.boostBase, 'multiplicateur');
+        out.coins += tot - Q.boostBase;
+        out.lines.unshift('Entraînement : ' + multLine(Q.boostBase, m, tot));
+      }
     }
     // dictées : exercices ciblés selon les erreurs commises
     const tally = {};
@@ -1293,6 +1351,14 @@
           .map((x) => (x.q.fbHTML ? `<div class="cl ${x.ok ? 'ok' : 'ko'}"><p>${esc(x.q.text)}</p>${x.ok ? `<p>${esc(x.q.dict)}</p>` : x.q.fbHTML(x.resp, true)}</div>` : `<div class="cl ${x.ok ? 'ok' : 'ko'}"><p>${esc(x.q.text)}</p><p>Ta réponse : <b>${esc(A.respText(x.q, x.resp))}</b>${x.ok ? '' : ` · bonne réponse : <b>${esc(A.answerText(x.q))}</b>`}</p>${x.ok ? '' : `<p class="small">${esc(x.q.solution)}</p>`}</div>`))
           .join('')}</details>`
       : '';
+    let multUpHTML = '';
+    if (p.multUp) {
+      const m = MULT[p.multUp].m;
+      multUpHTML = `<div class="multup"><span class="mult big">${fmtM(m)}</span><div><b>Nouveau multiplicateur : ${fmtM(m)} !</b><p>Tu as ${starTotal()} étoiles. Maintenant, tes pièces comptent ${m === 1.5 ? 'une fois et demie' : m === 2 ? 'double' : 'triple'}.</p></div></div>`;
+      delete p.multUp;
+      if (p.set.fx === 'anime') setTimeout(confetti, 400);
+      save();
+    }
     let btns = '';
     if (r.mode === 'seance') btns = p.preset === 'cadet' ? '<button class="btn" data-act="house">Dépenser mes pièces</button><button class="btn ghost" data-act="home">Faire une pause</button>' : '<button class="btn" data-act="seance">Encore une séance</button><button class="btn ghost" data-act="house">Ma chambre</button>';
     else if (r.next === 'lesson') btns = `<button class="btn" data-act="lesson" data-arg="${r.code}">Revoir la leçon</button>`;
@@ -1313,12 +1379,13 @@
         ${r.lines.length ? `<ul class="lines">${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
         ${r.badges.map((b) => `<div class="newbadge"><span class="bdg">${badgeSVG(b.id, true)}</span><div><b>Nouveau badge : ${esc(b.name)}</b><p>${esc(b.desc)}${b.gift ? ` · cadeau pour ta chambre : ${esc(A.item(b.gift).name)}` : ''}</p></div></div>`).join('')}
         ${r.offerTest ? '<p class="note">Tu réussis tout au palier Expert : tu peux passer le test !</p>' : ''}
+        ${multUpHTML}
       </section>
       ${tgt}
       ${corr}
       <div class="rbtns">${btns}</div>
     </main>`;
-    A.speak(r.title + (r.msg ? ' ' + r.msg : '') + (r.coins ? ` Tu gagnes ${r.coins} pièces.` : ''));
+    A.speak(r.title + (r.msg ? ' ' + r.msg : '') + (r.coins ? ` Tu gagnes ${r.coins} pièces.` : '') + (multUpHTML ? ' Nouveau multiplicateur !' : ''));
   }
 
   /* ===================== Badges ===================== */
@@ -1450,7 +1517,7 @@
     const place = H.view === 'hall' ? 'Hall' : H.view === 'visit' ? 'Chez ' + S.profiles[H.visit].name : A.roomType(room.type).name;
     const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock']];
     app.innerHTML = `<main class="hotel ${H.tab ? 'open' : ''}">
-      <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace"></span><button class="hzoom" data-act="hzoom" aria-label="${H.zoom ? 'Voir toute la pièce' : 'Zoomer'}">${H.zoom ? PXZ.out : PXZ.in}</button><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b></span></header>
+      <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace"></span><button class="hzoom" data-act="hzoom" aria-label="${H.zoom ? 'Voir toute la pièce' : 'Zoomer'}">${H.zoom ? PXZ.out : PXZ.in}</button><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span></header>
       <div class="hbody"><div class="hstage"><div id="room"></div>${ctx ? `<div class="hctx">${ctx}</div>` : ''}</div>
       ${H.tab ? `<section class="hsheet"><div class="hsh"><h2>${TABS[H.tab]}</h2><button class="hclose" data-act="htab" data-arg="${H.tab}" aria-label="Fermer">✕</button></div>${panelHtml(room)}</section>` : ''}</div>
       <nav class="hdock">${dock.map(([ic, lab, act, arg]) => `<button class="${(act === 'htab' && H.tab === arg) || (act === 'hgo' && H.view === 'hall' && !H.tab) ? 'on' : ''}" data-act="${act}" data-arg="${arg}">${pxi(ic)}<span>${lab}${ic === 'stock' && nStock ? ` <i>${nStock}</i>` : ''}</span></button>`).join('')}</nav>
@@ -1663,6 +1730,47 @@
     go(scrHotel);
   };
   ACT.house = ACT.hotel;
+  /* ===================== Le zoo (3D, chargé seulement quand on l'ouvre) ===================== */
+  let zooLoading = null;
+  const loadZoo = () =>
+    zooLoading ||
+    (zooLoading = new Promise((ok, ko) => {
+      if (g.ZooGame) return ok();
+      const sc = document.createElement('script');
+      sc.src = 'js/zoo.js';
+      sc.onload = () => ok();
+      sc.onerror = () => {
+        zooLoading = null;
+        ko();
+      };
+      document.head.appendChild(sc);
+    }));
+  ACT.zoo = () => go(scrZoo);
+  function scrZoo() {
+    app.innerHTML = `<div class="zoohost" id="zoohost"><div class="zload0">Ouverture du zoo…</div></div>`;
+    loadZoo()
+      .then(() => {
+        const el = $('#zoohost');
+        if (!el) return;
+        el.innerHTML = '';
+        g.ZooGame.open(el, {
+          profile: () => P(),
+          who: P().id,
+          coins: () => P().coins,
+          setCoins: (n) => {
+            P().coins = Math.max(0, Math.round(n));
+          },
+          save,
+          exit: () => go(scrHome),
+          coinIcon,
+          multBadge,
+          speak: (t) => P().set.autoRead && A.speak(t),
+        });
+      })
+      .catch(() => {
+        app.innerHTML = `${topbar('Le zoo')}<main class="setup"><h1 class="big">Le zoo n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="zoo">Réessayer</button></main>`;
+      });
+  }
   ACT.hgo = (v) => {
     H.view = v;
     H.tab = null;
@@ -2126,5 +2234,5 @@
   });
   for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
   ACT.who();
-  g.__app = { S, go, scrHome, scrHotel, ACT, get H() { return H; }, get Q() { return Q; } };
+  g.__app = { S, go, scrHome, scrHotel, scrZoo, ACT, get H() { return H; }, get Q() { return Q; } };
 })(window);
