@@ -81,9 +81,9 @@
 
   /* ===================== Profils ===================== */
   const PRESETS = {
-    cadet: { label: 'Rythme court', who: 'Séances de 3 minutes, consignes lues, retours animés', cls: 'CE2', set: { seance: 3, autoRead: true, defi: 0.1, fx: 'anime', express: false, coinScale: 1 } },
-    aine: { label: 'Aller plus loin', who: 'Séances de 5 minutes, défis fréquents, test express proposé', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.3, fx: 'sobre', express: true, coinScale: 1 } },
-    test: { label: 'Profil test', who: 'Pour essayer l’appli sans toucher aux profils des garçons', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.2, fx: 'anime', express: true, coinScale: 1 } },
+    cadet: { label: 'Rythme court', who: 'Séances de 3 minutes, consignes lues, retours animés', cls: 'CE2', set: { seance: 3, autoRead: true, defi: 0.1, fx: 'anime', coinScale: 1 } },
+    aine: { label: 'Aller plus loin', who: 'Séances de 5 minutes, défis fréquents', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.3, fx: 'sobre', coinScale: 1 } },
+    test: { label: 'Profil test', who: 'Pour essayer l’appli sans toucher aux profils des garçons', cls: 'CM1', set: { seance: 5, autoRead: false, defi: 0.2, fx: 'anime', coinScale: 1 } },
   };
   const AVATARS = ['renard', 'hibou', 'robot', 'chat', 'ours', 'dragon'];
   const avatarSVG = (a, size = 44) => {
@@ -479,7 +479,7 @@
                 st = stateOf(n);
               const miss = missingPrereq(n).map((c) => A.notion(c).short);
               const ring = st === 'progress' ? `<span class="ring" style="--p:${Math.min(100, (s.tier - 1) * 33 + (s.lesson ? 20 : 0))}%"></span>` : '';
-              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser' : st === 'new' ? 'Nouveau' : st === 'locked' ? 'Verrouillée' : n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
+              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
             })
             .join('')}${up.map((u) => `<div class="cell soon"><span class="tag">Bientôt</span><b>${esc(u)}</b></div>`).join('')}</div></section>`;
         })
@@ -504,7 +504,6 @@
     const dom = sub.domains.find((d) => d.id === n.domain);
     const nTest = sizeOf(code, 'test', [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]).length,
       nTrain = sizeOf(code, 'train', 5),
-      nExp = sizeOf(code, 'express', Array(15)).length,
       nRev = sizeOf(code, 'review', 5);
     app.innerHTML = `${topbar(n.short, 'map')}<main class="notion">
       <section class="nhead" style="--dc:var(${dom.color})">
@@ -520,7 +519,6 @@
       </div>
       ${advice}
       <div class="extra">
-        ${!locked && s.stars === 0 ? `<button class="btn ${p.set.express ? '' : 'ghost'}" data-act="express" data-arg="${code}">Test express : je sais déjà (${nExp} questions)</button>` : ''}
         ${st === 'review' ? `<button class="btn" data-act="review" data-arg="${code}">Faire la révision (${nRev} questions)</button>` : ''}
       </div>
     </main>`;
@@ -559,7 +557,7 @@
       body = `<h2>${esc(sc.title)}</h2><p class="ltxt">${esc(nb(sc.text))}</p>${sc.visual ? `<div class="lvis">${sc.visual}</div>` : ''}`;
       say = sc.title + '. ' + sc.text;
     }
-    app.innerHTML = `${topbar('Leçon : ' + n.short, 'lessonQuit')}<main class="lesson">
+    app.innerHTML = `${topbar('Leçon : ' + n.short + ' (' + n.level + ')', 'lessonQuit')}<main class="lesson">
       <div class="dots">${L.screens.map((_, i) => `<i class="${i <= L.i ? 'on' : ''}"></i>`).join('')}</div>
       <article class="lcard">${say ? speakerBtn(say) : ''}${body}</article>
       <div class="lnav">${L.i > 0 ? '<button class="btn ghost" data-act="lprev">Précédent</button>' : '<span></span>'}
@@ -651,6 +649,8 @@
     } else if (q.form === 'coins') {
       input = `<div class="tray" aria-live="polite"><div class="trayIn"></div>${q.showTotal ? '<b class="tot"></b>' : ''}</div><div class="palette">${q.palette.map((c) => `<button data-coin="${c}" aria-label="${A.eur(c)}">${A.svgMoney(c, 1.05)}</button>`).join('')}</div><button class="btn ghost sm" data-clear>Tout reprendre</button>`;
     }
+    // réponse déjà donnée (retour à la question précédente pendant un test)
+    if (o.init !== undefined) resp = JSON.parse(JSON.stringify(o.init));
     el.innerHTML = `<div class="qcard ${q.defi ? 'defi' : ''}">
       ${q.defi ? '<span class="dtag">Défi</span>' : ''}
       <div class="qtop">${speakerBtn(sayText)}<p class="q">${esc(nb(q.text))}</p></div>
@@ -930,7 +930,7 @@
       tries++;
       if (o.test) {
         locked = true;
-        return finish({ ok, firstOk: ok, err, resp: r, dt, part });
+        return finish({ ok, firstOk: ok, err, resp: r, raw: JSON.parse(JSON.stringify(resp)), dt, part });
       }
       if (ok) {
         locked = true;
@@ -989,9 +989,9 @@
     }
   }
 
-  /* ===================== Séances : entraînement, test, express, révision, séance du jour ===================== */
+  /* ===================== Séances : entraînement, test, révision, séance du jour ===================== */
   let Q = null; // séance en cours
-  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], coins: 0, boostBase: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
+  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], qs: [], coins: 0, boostBase: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
   ACT.train = (code) => {
     Q = newSession('train', code, { total: sizeOf(code, 'train', 5) });
     go(scrQuiz);
@@ -999,11 +999,6 @@
   ACT.test = (code) => {
     const plan = sizeOf(code, 'test', [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
     Q = newSession('test', code, { total: plan.length, plan });
-    go(scrQuiz);
-  };
-  ACT.express = (code) => {
-    const plan = sizeOf(code, 'express', [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
-    Q = newSession('express', code, { total: plan.length, plan });
     go(scrQuiz);
   };
   ACT.review = (code) => {
@@ -1059,7 +1054,7 @@
     let code = Q.code,
       tier,
       defi = false;
-    if (Q.mode === 'test' || Q.mode === 'express') tier = Q.plan[Q.i];
+    if (Q.mode === 'test') tier = Q.plan[Q.i];
     else if (Q.mode === 'review') tier = Math.max(2, NS(code).tier);
     else if (Q.mode === 'seance' && Q.i < Q.reviewN) {
       code = Q.reviewCode;
@@ -1075,33 +1070,45 @@
   function scrQuiz() {
     const n = A.notion(Q.mode === 'seance' && Q.i < Q.reviewN ? Q.reviewCode : Q.code);
     const left = Q.total - Q.i;
-    const isTest = Q.mode === 'test' || Q.mode === 'express';
+    const isTest = Q.mode === 'test';
     app.innerHTML = `${topbar(MODE_LABEL[Q.mode], 'quizQuit')}<main class="quiz">
-      <div class="qprog"><div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
-      <p class="qmeta">${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
+      <div class="qprog">${isTest && Q.i > 0 ? '<button class="qprev" data-act="quizPrev" aria-label="Revenir à la question précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Question précédente</span></button>' : ''}<div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
+      <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.level}</span> ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
       <div id="qz"></div>
     </main>`;
-    const q = nextQ();
+    // en test, on peut revenir en arrière : la question déjà tirée est reprise telle quelle
+    const q = Q.qs[Q.i] || nextQ();
+    Q.qs[Q.i] = q;
     Q.q = q;
     tick();
     mountQuestion($('#qz'), q, {
       test: isTest,
+      init: isTest && Q.res[Q.i] ? Q.res[Q.i].raw : undefined,
       onFirstError: (err) => {
         q.__firstErr = err;
       },
       onDone: (r) => onAnswer(q, r),
     });
   }
-  function onAnswer(q, r) {
+  // statistiques d'une réponse (erreurs fréquentes, taux de réussite)
+  function countAnswer(q, r) {
     const p = P();
-    tick();
-    const err = r.firstOk ? null : q.__firstErr || r.err;
-    logErr(q, err);
+    logErr(q, r.firstOk ? null : q.__firstErr || r.err);
     const st = (p.stats[q.code] = p.stats[q.code] || { ok: 0, ko: 0 });
     r.firstOk ? st.ok++ : st.ko++;
     if (q.form === 'dictee' && r.firstOk) p.flags.dictOk = (p.flags.dictOk || 0) + 1;
-    Q.res.push({ q, ...r });
-    const isTest = Q.mode === 'test' || Q.mode === 'express';
+  }
+  function onAnswer(q, r) {
+    const p = P();
+    tick();
+    const isTest = Q.mode === 'test';
+    if (isTest) {
+      // en test, la réponse peut encore être corrigée : on la remplace, et on ne compte qu'à la fin
+      Q.res[Q.i] = { q, ...r };
+    } else {
+      countAnswer(q, r);
+      Q.res.push({ q, ...r });
+    }
     if (!isTest) {
       const reviewing = (Q.mode === 'seance' && Q.i < Q.reviewN) || Q.mode === 'review';
       // le multiplicateur compte pour les notions pas encore maîtrisées à 3 étoiles et pour les révisions
@@ -1148,8 +1155,13 @@
     if (Q.i >= Q.total) finishSession();
     else scrQuiz();
   }
+  ACT.quizPrev = () => {
+    if (!Q || Q.mode !== 'test' || Q.i <= 0) return;
+    Q.i--;
+    scrQuiz();
+  };
   ACT.quizQuit = () => {
-    if (Q && Q.res.length && Q.mode !== 'test' && Q.mode !== 'express') finishSession();
+    if (Q && Q.res.length && Q.mode !== 'test') finishSession();
     else go(Q && Q.code ? scrNotion : scrHome, Q && Q.code);
   };
 
@@ -1194,10 +1206,11 @@
     const out = { mode: Q.mode, code: Q.code, lines: [], coins: Q.coins, badges: [], msg: '', title: '', res };
     const n = A.notion(Q.code);
     const s = NS(Q.code);
-    if (Q.mode === 'test' || Q.mode === 'express') {
+    if (Q.mode === 'test') {
+      for (const r of res) countAnswer(r.q, r);
       const val = res.reduce((s2, r) => s2 + (r.ok ? 1 : r.part || 0), 0);
       const score = Math.round((val / res.length) * 100);
-      const passMin = Q.mode === 'express' ? 85 : 70;
+      const passMin = 70;
       s.tests++;
       s.scores.push(score);
       if (s.scores.length > 30) s.scores.shift();
@@ -1258,17 +1271,12 @@
           s.step = 0;
           s.next = addDays(today(), REVIEW_DAYS[0]);
         }
-        if (Q.mode === 'express' && !s.lesson) s.lesson = today();
         out.title = st === 3 ? 'Incroyable !' : st === 2 ? 'Très bien !' : 'Test réussi !';
         out.pass = true;
         out.stars = s.stars;
       } else {
         out.pass = false;
-        if (Q.mode === 'express') {
-          out.title = 'Pas encore, mais tu as essayé !';
-          out.msg = 'Pour valider d’un coup, il faut 85 %. La leçon et l’entraînement t’attendent : tu vas y arriver.';
-          out.next = s.lesson ? 'train' : 'lesson';
-        } else {
+        {
           s.fails++;
           if (!s.firstFail) s.firstFail = today();
           out.title = 'Pas encore, mais ça vient !';
@@ -1341,7 +1349,7 @@
     const r = R0,
       p = P();
     const n = A.notion(r.code);
-    const isTest = r.mode === 'test' || r.mode === 'express';
+    const isTest = r.mode === 'test';
     if (r.pass || r.badges.length || (r.okN && r.okN === r.total)) {
       if (p.set.fx === 'anime') confetti();
       A.beep('win');
@@ -2102,7 +2110,6 @@
         <label>Lecture des consignes<select id="s-read"><option value="1" ${p.set.autoRead ? 'selected' : ''}>Automatique</option><option value="0" ${!p.set.autoRead ? 'selected' : ''}>Sur demande (bouton haut-parleur)</option></select></label>
         <label>Questions Défi<select id="s-defi">${[[0.1, 'Occasionnelles'], [0.3, 'Fréquentes'], [0, 'Aucune']].map(([v, l]) => `<option value="${v}" ${p.set.defi === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Retours après une réponse<select id="s-fx"><option value="anime" ${p.set.fx === 'anime' ? 'selected' : ''}>Animés et sonores</option><option value="sobre" ${p.set.fx === 'sobre' ? 'selected' : ''}>Sobres</option></select></label>
-        <label>Test express mis en avant<select id="s-exp"><option value="1" ${p.set.express ? 'selected' : ''}>Oui</option><option value="0" ${!p.set.express ? 'selected' : ''}>Non</option></select></label>
         <label>Barème des pièces<select id="s-coin">${[0.5, 0.75, 1, 1.5, 2].map((v) => `<option value="${v}" ${p.set.coinScale === v ? 'selected' : ''}>× ${String(v).replace('.', ',')}</option>`).join('')}</select></label>
         <label>Code parent (4 chiffres)<input id="s-code" inputmode="numeric" maxlength="4" value="${esc(S.code)}"></label>
       </div><button class="btn" data-act="psave">Enregistrer les réglages</button></section>
@@ -2128,7 +2135,6 @@
     p.set.autoRead = $('#s-read').value === '1';
     p.set.defi = Number($('#s-defi').value);
     p.set.fx = $('#s-fx').value;
-    p.set.express = $('#s-exp').value === '1';
     p.set.coinScale = Number($('#s-coin').value);
     const c = $('#s-code').value.trim();
     if (/^\d{4}$/.test(c)) S.code = c;

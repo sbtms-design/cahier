@@ -404,3 +404,8 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 .multup p{margin:4px 0 0}
 @keyframes multpop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
 .zload0{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 26px 'Baloo 2',system-ui;background:linear-gradient(#bfe6ff,#d9f2c4)}
+.qprev{display:flex;align-items:center;gap:6px;border:0;border-radius:12px;padding:8px 12px;background:var(--line);color:inherit;font:inherit;font-weight:800;cursor:pointer}
+.qprev span{white-space:nowrap}
+@media (max-width:560px){.qprev span{display:none}}
+.lvl{display:inline-block;padding:2px 9px;border-radius:8px;background:var(--teal);color:#fff;font-size:.85em;font-weight:800;margin-right:4px}
+.qmeta .lvl{opacity:1}

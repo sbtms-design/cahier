@@ -120,31 +120,79 @@
     for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     return d[m][n];
   };
-  // question à écrire en anglais. goods : réponses acceptées (la première est montrée). o.caps : majuscule exigée.
+  // fautes d'orthographe plausibles (à la française, lettres muettes, doubles consonnes…) pour les pièges
+  const MIS = [
+    [/ee/, 'ea'], [/ea/, 'ee'], [/oo/, 'ou'], [/ou/, 'ow'], [/ow/, 'ou'], [/th/, 'f'], [/th/, 't'], [/wh/, 'w'], [/^kn/, 'n'], [/igh/, 'ai'], [/gh/, ''], [/ph/, 'f'], [/ck/, 'k'],
+    [/ie/, 'ei'], [/ei/, 'ie'], [/([^aeiou])er$/, '$1re'], [/y$/, 'i'], [/y$/, 'ie'], [/([^aeiou][aeiouy][^aeiouy])e$/, '$1'], [/([bcdfglmnprstz])\1/, '$1'], [/([aeiou])([bcdfglmnprt])([aeiouy])/, '$1$2$2$3'],
+    [/u/, 'ou'], [/i([^aeiou])e$/, 'ai$1'], [/c(?!h)/, 'k'], [/w(?!h)/, 'v'], [/a/, 'e'], [/e(?!$)/, 'a'], [/dn/, 'n'], [/a(?=[^aeiou]e)/, 'ai'],
+  ];
+  const misspell = (w) => {
+    const ws = String(w).split(' ');
+    const k = ws.reduce((m, x, i) => (x.length > ws[m].length ? i : m), 0);
+    const base = ws[k];
+    const out = new Set();
+    for (const [re, rep] of shuffle(MIS)) {
+      const v = base.replace(re, rep);
+      if (v !== base && v.length >= 2) out.add(v);
+    }
+    // en dernier recours seulement : deux lettres inversées
+    for (let i = 1; i < base.length - 2 && out.size < 6; i++) out.add(base.slice(0, i) + base[i + 1] + base[i] + base.slice(i + 2));
+    // mots courts : une voyelle changée, une consonne doublée, un e muet ajouté
+    if (out.size < 6) {
+      const V = 'aeiou';
+      base.split('').forEach((ch, i) => {
+        if (V.includes(ch)) for (const r of shuffle(V.split('')).slice(0, 2)) if (r !== ch) out.add(base.slice(0, i) + r + base.slice(i + 1));
+      });
+      if (/[bcdfgklmnprst]$/.test(base)) out.add(base + base.slice(-1)), out.add(base + 'e');
+    }
+    return [...out].filter((v) => v.toLowerCase() !== base.toLowerCase()).map((v) => ws.map((x, i) => (i === k ? v : x)).join(' '));
+  };
+  // autrefois « écris en anglais » : maintenant on choisit la bonne écriture parmi des pièges.
+  // goods : réponses justes (la première est montrée). o.traps : pièges choisis en priorité. o.caps : majuscule exigée. o.fr : le mot français (piège).
   const typed = (code, key, text, goods, o = {}) => {
     goods = [].concat(goods);
     const main = goods[0];
+    const n = o.n || 5;
     const eqI = (r) => goods.some((x) => clean(r).toLowerCase() === clean(x).toLowerCase());
+    const isGood = (r) => (o.caps ? goods.some((x) => clean(r) === clean(x)) : eqI(r));
+    const uniq = (xs) => {
+      const seen = new Set(goods.map((x) => clean(x)));
+      return xs.filter((x) => {
+        const c = clean(x);
+        if (!c || seen.has(c) || isGood(x)) return false;
+        seen.add(c);
+        return true;
+      });
+    };
+    const first = uniq([...(o.caps ? [main.toLowerCase()] : []), ...(o.fr ? [o.fr] : []), ...(o.traps || [])]);
+    const more = uniq(misspell(main));
+    // o.grammar : seulement les pièges de grammaire donnés ; sinon on garde au moins une faute d'orthographe
+    const nFirst = o.grammar ? first.length : Math.min(first.length, n - 2);
+    const picked = [...first.slice(0, nFirst)];
+    for (const x of [...more, ...first.slice(nFirst)]) if (picked.length < n - 1 && !picked.includes(x)) picked.push(x);
+    const choices = shuffle([main, ...picked]);
     return {
-      form: 'text',
+      form: 'qcm',
       lang: 'en',
       fp: fpTag(code, key),
       text,
       say: o.say,
       visual: o.visual,
+      choices,
+      answer: choices.indexOf(main),
       answerText: en(main),
       hint: o.hint,
       solution: o.solution,
-      accept: (r) => (o.caps ? goods.some((x) => clean(r) === clean(x)) : eqI(r)),
-      diagnose: (r) => {
+      diagnose: (i) => {
+        const r = choices[i];
         const v = clean(r).toLowerCase();
         if (o.caps && eqI(r)) return { key: 'majuscule', msg: o.capsMsg || 'Presque ! En anglais, ce mot prend une majuscule.' };
-        if (o.fr && v === clean(o.fr).toLowerCase()) return { key: 'francais', msg: 'Tu as écrit le mot en français. Il faut l’écrire en anglais !' };
+        if (o.fr && v === clean(o.fr).toLowerCase()) return { key: 'francais', msg: 'Ça, c’est le mot en français. Il faut le choisir en anglais !' };
         if (o.diag) {
           const d = o.diag(v);
           if (d) return d;
         }
-        if (goods.some((x) => lev(v, clean(x).toLowerCase()) <= Math.max(1, Math.floor(clean(x).length / 5)))) return { key: 'orthographe', msg: 'Presque ! Il y a une petite erreur d’orthographe. Compare lettre par lettre.' };
+        if (goods.some((x) => lev(v, clean(x).toLowerCase()) <= Math.max(1, Math.floor(clean(x).length / 4)))) return { key: 'orthographe', msg: 'Presque ! Il y a une petite erreur d’orthographe. Compare lettre par lettre.' };
         return null;
       },
     };
@@ -263,19 +311,19 @@
         age = R(7, 12),
         city = pick(CITIES);
       const T3 = [
-        [`My ___ is ${nm}.`, 'name', 'Je m’appelle…', `My name is ${nm}.`],
-        ['How ___ you?', 'are', 'Comment vas-tu ?', 'How are you?'],
-        ['I’m ___, thank you.', 'fine', 'Je vais bien, merci.', 'I’m fine, thank you.'],
-        ['___ old are you?', 'How', 'Quel âge as-tu ?', 'How old are you?'],
-        [`I ___ in ${city}.`, 'live', `J’habite à ${city}.`, `I live in ${city}.`],
-        ['Good ___!', 'night', 'Bonne nuit !', 'Good night!'],
-        ['Good ___!', 'morning', 'Bonjour ! (le matin)', 'Good morning!'],
-        [`I’m ___.`, numW(age), `J’ai ${age} ans.`, `I’m ${numW(age)}.`],
-        ['Thank ___!', 'you', 'Merci !', 'Thank you!'],
-        ['What’s your ___?', 'name', 'Comment t’appelles-tu ?', 'What’s your name?'],
+        [`My ___ is ${nm}.`, 'name', 'Je m’appelle…', `My name is ${nm}.`, ['nom', 'names', 'game']],
+        ['How ___ you?', 'are', 'Comment vas-tu ?', 'How are you?', ['is', 'am', 'old']],
+        ['I’m ___, thank you.', 'fine', 'Je vais bien, merci.', 'I’m fine, thank you.', ['fin', 'good', 'nine']],
+        ['___ old are you?', 'How', 'Quel âge as-tu ?', 'How old are you?', ['What', 'Who', 'Hou']],
+        [`I ___ in ${city}.`, 'live', `J’habite à ${city}.`, `I live in ${city}.`, ['leave', 'life', 'lives']],
+        ['Good ___!', 'night', 'Bonne nuit !', 'Good night!', ['nigth', 'morning', 'evening']],
+        ['Good ___!', 'morning', 'Bonjour ! (le matin)', 'Good morning!', ['night', 'mourning', 'evening']],
+        [`I’m ___.`, numW(age), `J’ai ${age} ans.`, `I’m ${numW(age)}.`, [numW(age + 1), numW(age - 1), numW(age + 10)]],
+        ['Thank ___!', 'you', 'Merci !', 'Thank you!', ['your', 'yu', 'to']],
+        ['What’s your ___?', 'name', 'Comment t’appelles-tu ?', 'What’s your name?', ['nom', 'age', 'naim']],
       ];
-      const [t, w, f, full] = pick(T3);
-      return typed('EP1', 't3|' + t + w, `Complète en anglais (« ${f} ») : ${en(t)}`, w, { hint: 'Lis la phrase en français : elle t’aide à trouver le mot qui manque.', solution: `${en(full)}`, say: `Complète en anglais : ${f}` });
+      const [t, w, f, full, tr] = pick(T3);
+      return typed('EP1', 't3|' + t + w, `Complète en anglais (« ${f} ») : ${en(t)}`, w, { traps: tr, hint: 'Lis la phrase en français : elle t’aide à trouver le mot qui manque.', solution: `${en(full)}`, say: `Complète en anglais : ${f}` });
     },
     defi() {
       const [f, good, bad] = pick(TRAPS);
@@ -311,7 +359,7 @@
       const sp = spellOut(w);
       if (tier === 2)
         return qcm('EE1', 'mot|' + w, 'Écoute le mot épelé, lettre par lettre. Quel mot est-ce ?', w, sameLen(w), { enChoices: true, say: `Écoute : ${en(sp)}`, listen: true, visual: listenBox(sp), hint: 'Écoute chaque lettre. Attention à E (« i ») et I (« aï »), G (« dji ») et J (« djeï »).', solution: `${sp} : ${en(w)}.` });
-      return typed('EE1', 'ecr|' + w, 'Écoute le mot épelé, puis écris-le.', w, { say: `Écoute : ${en(sp)}`, visual: listenBox(sp), hint: 'Écoute lentement : note chaque lettre au fur et à mesure.', solution: `${sp} : ${en(w)}.`, caps: /^[A-Z]/.test(w), capsMsg: 'Bien entendu ! Mais les jours de la semaine prennent une majuscule en anglais.' });
+      return typed('EE1', 'ecr|' + w, 'Écoute le mot épelé, lettre par lettre. Quelle est la bonne écriture ?', w, { traps: sameLen(w).slice(0, 1), say: `Écoute : ${en(sp)}`, visual: listenBox(sp), hint: 'Écoute lentement : note chaque lettre au fur et à mesure.', solution: `${sp} : ${en(w)}.`, caps: /^[A-Z]/.test(w), capsMsg: 'Bien entendu ! Mais les jours de la semaine prennent une majuscule en anglais.' });
     },
     defi() {
       // épeler soi-même : quelle suite de lettres correspond au mot ?
@@ -348,7 +396,13 @@
       const w = numW(n);
       const k = R(0, 2);
       if (tier === 3 && k === 0)
-        return typed('EV1', 'ecr|' + n, `Écris ce nombre en lettres, en anglais : ${n}`, [w, w.replace('-', ' '), ...(n === 100 ? ['a hundred'] : [])], {
+        return typed('EV1', 'ecr|' + n, `Comment s’écrit ce nombre en lettres, en anglais ? ${n}`, [w, w.replace('-', ' '), ...(n === 100 ? ['a hundred'] : [])], {
+          traps: [
+            w.replace('forty', 'fourty').replace('fifty', 'fivety').replace('ninety', 'ninty').replace('eighteen', 'eightteen').replace('twelve', 'twelf').replace('three', 'tree').replace('eight', 'eigth'),
+            ...(n >= 13 && n <= 19 ? [numW((n - 10) * 10)] : n >= 30 && n % 10 === 0 && n < 100 ? [numW(n / 10 + 10)] : []),
+            numW(Number(String(n).split('').reverse().join('')) % 100 || n + 1),
+            numW(n > 10 && n < 100 ? n + (n % 10 === 9 ? -1 : 1) : Math.max(0, n - 1)),
+          ],
           visual: bigTxt(String(n)),
           hint: n > 20 ? 'Dis d’abord les dizaines (twenty, thirty, forty…) puis l’unité, avec un tiret : twenty-one.' : 'Pense aux mots de 0 à 20.',
           solution: `${n} se dit ${en(w)}.`,
@@ -415,10 +469,11 @@
         return qcm('EV2', 'ordre|' + good, `Comment dit-on « ${fr} » en anglais ?`, good, [`a ${o} ${c.en}`, `${c.en} a ${o}`, `a ${o} of ${c.en}`], { enChoices: true, hint: 'En anglais, la couleur se place avant le nom !', solution: `${en(good)} : en anglais, l’adjectif se met devant le nom.`, diagnose: (ch) => (ch === `a ${o} ${c.en}` ? { key: 'ordre-adj', msg: 'En anglais, l’adjectif de couleur se place AVANT le nom : a red car, a blue ball.' } : null) });
       }
       if (A.chance(0.5))
-        return typed('EV2', 'ecr|' + c.en, 'Écris en anglais le nom de cette couleur.', [c.en, ...(c.alt ? [c.alt] : [])], { visual: swatch(c.hex), fr: c.f[0], hint: `Elle commence par ${c.en[0]}.`, solution: `${en(c.en)} (${c.f[0]}).` });
+        return typed('EV2', 'ecr|' + c.en, 'Comment s’écrit le nom de cette couleur en anglais ?', [c.en, ...(c.alt ? [c.alt] : [])], { visual: swatch(c.hex), fr: c.f[0], hint: `Elle commence par ${c.en[0]}.`, solution: `${en(c.en)} (${c.f[0]}).` });
       const [o, of, gg] = pick(OBJ);
       const good = `a ${c.en} ${o}`;
-      return typed('EV2', 'gn|' + good, `Écris en anglais : « ${of} ${colFr(c, gg, 's')} »`, [good, ...(c.alt ? [`a ${c.alt} ${o}`] : [])], {
+      return typed('EV2', 'gn|' + good, `Comment dit-on en anglais : « ${of} ${colFr(c, gg, 's')} » ?`, [good, ...(c.alt ? [`a ${c.alt} ${o}`] : [])], {
+        traps: [`a ${o} ${c.en}`, `a ${pick(misspell(c.en))} ${o}`, ...(/^[aeiou]/.test(c.en) ? [] : [`an ${c.en} ${o}`]), `a ${o} of ${c.en}`],
         hint: `« ${of.split(' ')[1]} » se dit ${en(o)}. N’oublie pas : la couleur se place avant le nom.`,
         solution: `${en(good)}`,
         diag: (v) => (v === `a ${o} ${c.en}`.toLowerCase() ? { key: 'ordre-adj', msg: 'Les bons mots, mais pas dans le bon ordre : en anglais, la couleur se place avant le nom.' } : null),
@@ -471,7 +526,7 @@
         const bad = [`${numW(n)} ${b.en}`, `${numW(n)} ${b.en}s`, `${numW(n)} ${b.en}es`, `${numW(n)} ${b.ep}s`];
         return qcm('EV3', 'pl|' + good, `Comment dit-on « ${n} ${b.fp} » en anglais ?`, good, bad, { enChoices: true, visual: bigPic(b.pic.repeat(n)), hint: 'Au pluriel, on ajoute souvent un s. Mais attention aux exceptions : mouse → mice, sheep et fish ne changent pas, wolf → wolves, fox → foxes.', solution: `${en(good)}.` });
       }
-      return typed('EV3', 'ecr|' + a.en, 'Écris le nom de cet animal en anglais.', a.en, { visual: bigPic(a.pic), fr: a.fs, hint: `Il commence par ${a.en[0]} et a ${a.en.length} lettres.`, solution: `${en(a.en)} : ${frArt(a)}.` });
+      return typed('EV3', 'ecr|' + a.en, 'Comment s’écrit le nom de cet animal en anglais ?', a.en, { visual: bigPic(a.pic), fr: a.fs, hint: `Il commence par ${a.en[0]} et a ${a.en.length} lettres.`, solution: `${en(a.en)} : ${frArt(a)}.` });
     },
     defi() {
       const [r, e] = pick(RIDDLES);
@@ -515,7 +570,7 @@
         const sa = fw.replace(/^la /, 'sa ').replace(/^le /, 'son ').replace(/^l’/, 'son ');
         return qcm('EV4', 'poss|' + nm + w, `Il s’agit de ${nm}. Comment dit-on « ${sa} » (${fw} de ${nm}) ?`, `${poss} ${w}`, [`${gg === 'f' ? 'his' : 'her'} ${w}`, `its ${w}`, `my ${w}`], { enChoices: true, hint: 'his pour un garçon, her pour une fille. C’est le propriétaire qui compte, pas la personne qui suit !', solution: `${nm} est ${gg === 'f' ? 'une fille' : 'un garçon'} : ${en(poss + ' ' + w)}.` });
       }
-      return typed('EV4', 'ecr|' + e, `Écris en anglais : « ${f} »`, [e, ...(alt || [])], { fr: f.replace(/^(les|la|le|l’) ?/, ''), hint: `Il commence par ${e[0]}.`, solution: `${en(e)}${alt ? ` (ou ${en(alt[0])})` : ''}.` });
+      return typed('EV4', 'ecr|' + e, `Comment s’écrit « ${f} » en anglais ?`, [e, ...(alt || [])], { fr: f.replace(/^(les|la|le|l’) ?/, ''), hint: `Il commence par ${e[0]}.`, solution: `${en(e)}${alt ? ` (ou ${en(alt[0])})` : ''}.` });
     },
     defi() {
       const [qq, r] = pick(FAMLOGIC);
@@ -551,9 +606,9 @@
       const [e, f] = pick(BODY);
       if (A.chance(0.35)) {
         const [s, pl] = pick(PL.slice(0, 2));
-        return typed('EV5', 'plu|' + s, `Écris au pluriel : ${en('one ' + s)} → two…`, pl, { hint: 'Ce pluriel est irrégulier : on change les voyelles.', solution: `${en('one ' + s + ', two ' + pl)}.`, diag: (v) => (v === s + 's' ? { key: 'pluriel-irr', msg: `${s} a un pluriel irrégulier : on ne dit pas « ${s}s » mais on change les voyelles oo en ee.` } : null) });
+        return typed('EV5', 'plu|' + s, `Quel est le pluriel ? ${en('one ' + s)} → two…`, pl, { traps: [s + 's', pl + 's', pl.replace('ee', 'ea'), s], hint: 'Ce pluriel est irrégulier : on change les voyelles.', solution: `${en('one ' + s + ', two ' + pl)}.`, diag: (v) => (v === s + 's' ? { key: 'pluriel-irr', msg: `${s} a un pluriel irrégulier : on ne dit pas « ${s}s » mais on change les voyelles oo en ee.` } : null) });
       }
-      return typed('EV5', 'ecr|' + e, `Écris en anglais : « ${f} »`, e, { fr: f.replace(/^(les|la|le|l’) ?/, ''), hint: `Il commence par ${e[0]}.`, solution: `${en(e)} : ${f}.` });
+      return typed('EV5', 'ecr|' + e, `Comment s’écrit « ${f} » en anglais ?`, e, { fr: f.replace(/^(les|la|le|l’) ?/, ''), hint: `Il commence par ${e[0]}.`, solution: `${en(e)} : ${f}.` });
     },
     defi() {
       const parts = [['eyes', 'yeux', '👀'], ['arms', 'bras', '💪'], ['legs', 'jambes', '🦵'], ['noses', 'nez', '👃'], ['ears', 'oreilles', '👂'], ['heads', 'têtes', '🙂']];
@@ -593,7 +648,7 @@
         return qcm('EV6', 'saison|' + e, `Comment dit-on « ${f} » en anglais ?`, e, SEASONS.map((x) => x[0]), { enChoices: true, hint: 'summer, c’est la saison des vacances ; winter, celle de la neige.', solution: `« ${f} » se dit ${en(e)}.` });
       }
       const [e, f] = A.chance(0.5) ? pick(DAYS) : pick(MONTHS);
-      return typed('EV6', 'ecr|' + e, `Écris en anglais : « ${f} »`, e, { caps: true, capsMsg: 'Le mot est juste, mais il faut une majuscule : ' + CAPS, fr: f, hint: `${CAPS} Il commence par ${e[0]}.`, solution: `${en(e)} (avec une majuscule).`, diag: (v) => (v === 'wensday' || v === 'wenesday' ? { key: 'wednesday', msg: 'Piège : Wednesday s’écrit avec un d qu’on n’entend pas : Wed-nes-day.' } : null) });
+      return typed('EV6', 'ecr|' + e, `Comment s’écrit « ${f} » en anglais ?`, e, { traps: e === 'Wednesday' ? ['Wensday'] : [], caps: true, capsMsg: 'Le mot est juste, mais il faut une majuscule : ' + CAPS, fr: f, hint: `${CAPS} Il commence par ${e[0]}.`, solution: `${en(e)} (avec une majuscule).`, diag: (v) => (v === 'wensday' || v === 'wenesday' ? { key: 'wednesday', msg: 'Piège : Wednesday s’écrit avec un d qu’on n’entend pas : Wed-nes-day.' } : null) });
     },
     defi() {
       if (A.chance(0.5)) {
@@ -633,11 +688,13 @@
       }
       if (A.chance(0.5)) {
         const full = pick(['I am', 'you are', 'he is', 'she is', 'it is', 'we are', 'they are']);
-        return typed('EG1', 'court|' + full, `Écris la forme courte de ${en(full)}`, [SHORT[full], SHORT[full].replace('’', "'")], { hint: 'L’apostrophe remplace la lettre qui disparaît : I am → I’m.', solution: `${en(full)} → ${en(SHORT[full])}.` });
+        return typed('EG1', 'court|' + full, `Quelle est la forme courte de ${en(full)} ?`, [SHORT[full], SHORT[full].replace('’', "'")], {
+          grammar: true,
+          traps: [SHORT[full].replace('’', ''), full.replace(' ', '’'), full.replace(/ (\w)/, '$1’'), { 'you are': 'your', 'it is': 'its', 'we are': 'were', 'they are': 'their', 'he is': 'his', 'she is': 'she’is', 'I am': 'I’ma' }[full]], hint: 'L’apostrophe remplace la lettre qui disparaît : I am → I’m.', solution: `${en(full)} → ${en(SHORT[full])}.` });
       }
       const [s, pr] = pick(SUBJ);
       const qq = `${s} ___ ${adj}.`;
-      return typed('EG1', 'ecr|' + s + adj, `Écris le verbe be qui manque : ${en(qq)}`, BE[pr], { hint: `Quel pronom remplace ${en(s)} ?`, solution: `${en(`${s} ${BE[pr]} ${adj}.`)}`, diag: (v) => (['am', 'is', 'are'].includes(v) ? { key: 'be-accord', msg: `${en(s)}, c’est « ${pr} » : avec ${pr}, on dit « ${BE[pr]} ».` } : null) });
+      return typed('EG1', 'ecr|' + s + adj, `Quelle forme du verbe be manque ? ${en(qq)}`, BE[pr], { n: 4, grammar: true, traps: ['am', 'is', 'are', 'be'], hint: `Quel pronom remplace ${en(s)} ?`, solution: `${en(`${s} ${BE[pr]} ${adj}.`)}`, diag: (v) => (['am', 'is', 'are'].includes(v) ? { key: 'be-accord', msg: `${en(s)}, c’est « ${pr} » : avec ${pr}, on dit « ${BE[pr]} ».` } : null) });
     },
     defi() {
       const D = [
@@ -687,11 +744,11 @@
       if (A.chance(0.5)) {
         const [fd] = pick(FOOD);
         const qq = `${s} ___ ${fd}. (like)`;
-        return typed('EG2', 'ecrl|' + s + fd, `Écris le verbe like à la bonne forme : ${en(qq)}`, third ? 'likes' : 'like', { hint: 'N’oublie pas le s avec he, she, it ou un prénom.', solution: `${en(`${s} ${third ? 'likes' : 'like'} ${fd}.`)}`, diag: (v) => (v === 'like' && third ? { key: 's3', msg: `Avec ${en(s)}, une seule personne : on ajoute un s → likes.` } : v === 'likes' && !third ? { key: 's3', msg: `Avec ${en(s)}, pas de s : like.` } : null) });
+        return typed('EG2', 'ecrl|' + s + fd, `Quelle est la bonne forme du verbe like ? ${en(qq)}`, third ? 'likes' : 'like', { n: 4, grammar: true, traps: [third ? 'like' : 'likes', 'is like', 'liking'], hint: 'N’oublie pas le s avec he, she, it ou un prénom.', solution: `${en(`${s} ${third ? 'likes' : 'like'} ${fd}.`)}`, diag: (v) => (v === 'like' && third ? { key: 's3', msg: `Avec ${en(s)}, une seule personne : on ajoute un s → likes.` } : v === 'likes' && !third ? { key: 's3', msg: `Avec ${en(s)}, pas de s : like.` } : null) });
       }
       const pet = pick(PETS);
       const qq = `${s} ___ got a ${pet}.`;
-      return typed('EG2', 'ecrg|' + s + pet, `Écris le mot qui manque : ${en(qq)}`, third ? 'has' : 'have', { hint: 'have ou has ?', solution: `${en(`${s} ${third ? 'has' : 'have'} got a ${pet}.`)}`, diag: (v) => (['have', 'has'].includes(v) ? { key: 'have-has', msg: third ? `Avec ${en(s)}, on dit has got.` : `Avec ${en(s)}, on dit have got.` } : null) });
+      return typed('EG2', 'ecrg|' + s + pet, `Quel mot manque ? ${en(qq)}`, third ? 'has' : 'have', { n: 4, grammar: true, traps: [third ? 'have' : 'has', 'is', 'haves'], hint: 'have ou has ?', solution: `${en(`${s} ${third ? 'has' : 'have'} got a ${pet}.`)}`, diag: (v) => (['have', 'has'].includes(v) ? { key: 'have-has', msg: third ? `Avec ${en(s)}, on dit has got.` : `Avec ${en(s)}, on dit have got.` } : null) });
     },
     defi() {
       const D = [

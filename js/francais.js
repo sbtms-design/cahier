@@ -15,7 +15,7 @@
     { id: 'E', name: 'Écriture', color: '--alg' },
   ];
   const notions = [
-    { code: 'FD1', domain: 'D', title: 'Dictée de phrases', short: 'Dictée', level: 'CE2', prereq: [], sizes: { train: 3, test: [1, 2, 2, 3, 3], express: [1, 2, 2, 3, 3, 3], review: 3, seance: 4 } },
+    { code: 'FD1', domain: 'D', title: 'Dictée de phrases', short: 'Dictée', level: 'CE2', prereq: [], sizes: { train: 3, test: [1, 2, 2, 3, 3], review: 3, seance: 4 } },
     { code: 'FO1', domain: 'O', title: 'Homophones : a / à, et / est, on / ont, son / sont', short: 'a / à, et / est…', level: 'CE2', prereq: [] },
     { code: 'FO2', domain: 'O', title: 'Les accords dans le groupe nominal', short: 'Accords du nom', level: 'CE2', prereq: ['FG1'] },
     { code: 'FG1', domain: 'G', title: 'La nature des mots : nom, verbe, adjectif, déterminant', short: 'Nature des mots', level: 'CE2', prereq: [] },
@@ -955,17 +955,36 @@
       }
       const sen = senFor({ tense: pick(['pres', 'imp', 'fut']), adj: 0.5, pPron: 0.3, time: 0.3, kind: pick(['trans', 'intr', 'indir']) }, (s) => noPlaceAu(s) && s.tense !== 'pc');
       const v = sen.toks.find((t) => t.verb && t.inf);
+      // l'infinitif parmi des pièges : le verbe tel qu'il est conjugué, les homophones en -é / -ez / -ait, la mauvaise terminaison
+      const inf = v.inf;
+      const vw = v.w.toLowerCase();
+      const stem = inf.replace(/(er|ir|re|oir)$/, '');
+      const traps = [];
+      if (vw !== inf) traps.push(vw);
+      if (/er$/.test(inf)) traps.push(stem + 'é', stem + 'ez', stem + 'ait', stem + 'ir');
+      else if (/oir$/.test(inf)) traps.push(stem + 'oire', stem + 'oit', stem + 'u', stem + 'er');
+      else if (/re$/.test(inf)) traps.push(stem + 'rer', stem + 'r', stem + 'e', stem + 'er');
+      else traps.push(stem + 'it', stem + 'ire', stem + 'is', stem + 'er');
+      const pool = [...new Set(traps)].filter((x) => x && x !== inf);
+      const nC = tier >= 3 ? 5 : 4;
+      const choices = shuffle([inf, ...pool.slice(0, 1), ...shuffle(pool.slice(1)).slice(0, nC - 2)]);
       return {
-        form: 'text',
+        form: 'qcm',
         fp: fpTag('FG2', 'inf', sen.text),
-        text: `Quel est l’infinitif du verbe « ${v.w} » ? (Écris-le.)`,
+        text: `Quel est l’infinitif du verbe « ${v.w} » ?`,
         say: `Quel est l'infinitif du verbe ${v.w} ? Dans la phrase : ${sen.text}`,
         visual: `<p class="toksx">${A.esc(sen.text)}</p>`,
-        answerText: v.inf,
-        accept: (r) => A.normFr(r).toLowerCase() === v.inf,
+        choices,
+        answer: choices.indexOf(inf),
+        answerText: inf,
         hint: 'L’infinitif, c’est le nom du verbe : on peut dire « il faut… » devant. Il finit par -er, -ir, -re ou -oir.',
-        solution: `On dit « il faut ${v.inf} » : l’infinitif est « ${v.inf} ».`,
-        diagnose: (r) => (A.normFr(r).toLowerCase() === v.w.toLowerCase() ? { key: 'inf-conj', msg: 'Ça, c’est le verbe conjugué. L’infinitif, c’est sa forme « nom » : il faut…' } : null),
+        solution: `On dit « il faut ${inf} » : l’infinitif est « ${inf} ».`,
+        diagnose: (i) => {
+          const r = choices[i];
+          if (r === vw) return { key: 'inf-conj', msg: 'Ça, c’est le verbe conjugué. L’infinitif, c’est sa forme « nom » : il faut…' };
+          if (/(é|ez|ait)$/.test(r) && /er$/.test(inf)) return { key: 'inf-homophone', msg: `« ${r} » se prononce presque pareil, mais ce n’est pas l’infinitif. Remplace par « prendre » ou « mordre » : on entendrait « il faut prendre », donc on écrit -er.` };
+          return { key: 'inf-terminaison', msg: `Dis « il faut… » devant : on ne dit pas « il faut ${r} ».` };
+        },
       };
     },
     defi() {
@@ -1147,21 +1166,44 @@
       const from = toPl ? sW : pW,
         to = toPl ? pW : sW;
       // le sens « pluriel → singulier » a deux réponses possibles pour un/des… on garde le déterminant correspondant
+      // choix multiples : la bonne écriture parmi des accords oubliés ou en trop
+      const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const swap = (str, a, b) => (a && b && a !== b ? str.replace(new RegExp('(^|[\\s’])' + reEsc(a) + '(?=$|\\s)'), '$1' + b) : str);
+      const nS = G.noun.s,
+        nP = G.noun.p;
+      const aS = adj ? adjForm(adj, G.g, 's') : null,
+        aP = adj ? adjForm(adj, G.g, 'p') : null;
+      const og = G.g === 'f' ? 'm' : 'f';
+      const sDet = (sW.match(/^[^\s’]+(’|\s)/) || [''])[0];
+      const traps = [];
+      if (toPl) {
+        traps.push(swap(pW, nP, nS));
+        if (adj) traps.push(swap(pW, aP, aS), swap(pW, aP, adjForm(adj, og, 'p')), swap(swap(pW, nP, nS), aP, aS));
+        if (nP !== nS + 's' && !/[sxz]$/.test(nS)) traps.push(swap(pW, nP, nS + 's'));
+        else if (/(ou|o|eu|au|i|u)$/.test(nS)) traps.push(swap(pW, nP, nS + 'x'));
+        if (sDet) traps.push(sDet + pW.slice(D.length + 1));
+      } else {
+        traps.push(swap(sW, nS, nP));
+        if (adj) traps.push(swap(sW, aS, aP), swap(sW, aS, adjForm(adj, og, 's')), swap(swap(sW, nS, nP), aS, aP));
+        if (sDet) traps.push(D + ' ' + sW.slice(sDet.length));
+      }
+      const pool = [...new Set(traps)].filter((x) => x && x !== to && x !== from);
+      const choices = shuffle([to, ...shuffle(pool).slice(0, 4)]);
       return {
-        form: 'text',
+        form: 'qcm',
         fp: fpTag('FO2', 't3', from),
-        text: `Écris au ${toPl ? 'pluriel' : 'singulier'} : « ${from} »`,
-        say: `Écris au ${toPl ? 'pluriel' : 'singulier'} : ${from}`,
+        text: `Mets au ${toPl ? 'pluriel' : 'singulier'} : « ${from} ». Quelle est la bonne écriture ?`,
+        say: `Mets au ${toPl ? 'pluriel' : 'singulier'} : ${from}`,
+        choices,
+        answer: choices.indexOf(to),
         answerText: to,
-        accept: (r) => A.normFr(r).toLowerCase() === A.normFr(to).toLowerCase(),
         hint: toPl ? 'Change le déterminant, puis ajoute la marque du pluriel au nom et à l’adjectif. Attention aux pluriels en -x !' : 'Change le déterminant, puis enlève la marque du pluriel au nom et à l’adjectif.',
         solution: `${from} → ${to}.${/x\b/.test(pW) ? ' Les mots en -eau, -eu (et quelques mots en -ou ou -al) font leur pluriel en x.' : ''}`,
-        diagnose: (r) => {
-          const a = A.normFr(r).toLowerCase().split(' '),
-            b = A.normFr(to).toLowerCase().split(' ');
-          if (a.length !== b.length) return { key: 'mots', msg: `Il faut ${b.length} mots : le déterminant, le nom${adj ? ' et l’adjectif' : ''}.` };
-          const k = a.findIndex((w, i) => w !== b[i]);
-          return { key: 'accord-t3', msg: `Regarde le mot « ${a[k]} » : est-il bien ${toPl ? 'au pluriel' : 'au singulier'}${G.g === 'f' ? ' et au féminin' : ''} ?` };
+        diagnose: (i) => {
+          const a = choices[i].split(/[\s’]+/),
+            b = to.split(/[\s’]+/);
+          const k = a.findIndex((w, j) => w !== b[j]);
+          return { key: 'accord-t3', msg: `Regarde le mot « ${a[k] || a[0]} » : est-il bien ${toPl ? 'au pluriel' : 'au singulier'}${G.g === 'f' ? ' et au féminin' : ''} ?` };
         },
       };
     },
@@ -1247,31 +1289,44 @@
       hint: tip,
       solution: `${full} (${inf}, ${tl}, ${PERS_LABEL[p]})`,
     };
-    if (mode === 'qcm') {
-      const pool = [...new Set([...others, ...otherT])].filter((x) => x !== f);
-      const choices = shuffle([f, ...shuffle(pool).slice(0, 3)]);
-      return { ...base, form: 'qcm', text: `Conjugue ${auT} : ${shown}`, choices, answer: choices.indexOf(f), diagnose: (i) => diag(choices[i]) };
-    }
+    // toujours des choix : la bonne forme parmi les autres personnes, les autres temps et les homophones (-er/-é/-ez, -ai/-ais/-ait…)
+    const sound = [];
+    const er1 = /er$/.test(inf) && inf !== 'aller';
+    if (er1 && f === inf.slice(0, -2) + 'ez') sound.push(inf, inf.slice(0, -2) + 'é');
+    if (er1 && /ent$/.test(f) && !/aient$/.test(f)) sound.push(f.replace(/ent$/, 'e'), f.replace(/ent$/, 'es'));
+    if (/aient$/.test(f)) sound.push(f.replace(/aient$/, 'ait'), f.replace(/aient$/, 'ais'));
+    if (/ais$/.test(f)) sound.push(f.replace(/ais$/, 'ait'), f.replace(/ais$/, 'ai'));
+    if (/ait$/.test(f)) sound.push(f.replace(/ait$/, 'ais'), f.replace(/ait$/, 'aient'));
+    if (/ai$/.test(f)) sound.push(f + 's', f + 't');
+    if (/ont$/.test(f)) sound.push(f.replace(/ont$/, 'on'));
+    if (/e$/.test(f) && er1) sound.push(f + 's', f + 'nt');
+    if (/es$/.test(f) && er1) sound.push(f.replace(/es$/, 'e'), f.replace(/es$/, 'ent'));
+    if (/is$/.test(f)) sound.push(f.replace(/is$/, 'it'));
+    if (/it$/.test(f)) sound.push(f.replace(/it$/, 'is'));
+    const nC = mode === 'qcm' ? 4 : 5;
+    const fresh = (xs) => [...new Set(xs)].filter((x) => x && x !== f);
+    const sw = fresh(sound);
+    // « le soir », « chaque été »… marchent au présent comme à l'imparfait : on n'en fait pas un piège
+    const habitual = mode === 'cue' && ['pres', 'imp'].includes(tense) && !/^(aujourd’hui|autrefois|à cette époque|avant)$/.test(cue);
+    const amb = habitual ? conj(inf, tense === 'pres' ? 'imp' : 'pres', p) : null;
+    const pool = fresh([...others, ...otherT]).filter((x) => !sw.includes(x) && x !== amb);
+    const picked = [...shuffle(sw).slice(0, mode === 'qcm' ? 1 : 2)];
+    const rest = shuffle(pool).filter((x) => !picked.includes(x));
+    const choices = shuffle([f, ...picked, ...rest].slice(0, nC));
     return {
       ...base,
-      form: 'text',
-      text: cue ? `Conjugue le verbe au bon temps : ${shown}` : `Conjugue ${auT} : ${shown}`,
-      accept: (r) => {
-        let v = A.normFr(r).toLowerCase();
-        // accepte aussi le sujet recopié devant
-        const sl = A.normFr(sS).toLowerCase();
-        if (v.startsWith(sl + ' ')) v = v.slice(sl.length + 1);
-        if (v.startsWith("j'") && sS === 'je') v = v.slice(2);
-        return v === A.normFr(f).toLowerCase();
-      },
-      diagnose: diag,
+      form: 'qcm',
+      text: mode === 'cue' ? `Conjugue le verbe au bon temps : ${shown}` : `Conjugue ${auT} : ${shown}`,
+      choices,
+      answer: choices.indexOf(f),
+      diagnose: (i) => diag(choices[i]) || { key: 'terminaison', msg: `« ${choices[i]} » se prononce peut-être pareil, mais la terminaison n’est pas la bonne. ${tip}` },
     };
   }
   A.GEN.FC1 = {
     main(tier) {
       if (tier === 1) return conjQuestion('FC1', ['pres'], ['regarder', 'chanter', 'jouer', 'danser', 'aimer', 'porter', 'être', 'avoir'], 1, 'qcm');
-      if (tier === 2) return conjQuestion('FC1', ['pres'], PRESENT_SET, 2, 'text');
-      return conjQuestion('FC1', ['pres'], [...PRESENT_SET, ...PRESENT_IRR, ...PRESENT_IRR], 3, 'text');
+      if (tier === 2) return conjQuestion('FC1', ['pres'], PRESENT_SET, 2, 'choix5');
+      return conjQuestion('FC1', ['pres'], [...PRESENT_SET, ...PRESENT_IRR, ...PRESENT_IRR], 3, 'choix5');
     },
     defi() {
       // trouve tous les sujets possibles : un seul convient
@@ -1298,7 +1353,7 @@
         }
         return conjQuestion('FC2', ['imp', 'fut'], ['regarder', 'chanter', 'jouer', 'danser', 'aimer', 'finir', 'être', 'avoir'], 1, 'qcm');
       }
-      if (tier === 2) return conjQuestion('FC2', ['imp', 'fut'], PRESENT_SET, 2, 'text');
+      if (tier === 2) return conjQuestion('FC2', ['imp', 'fut'], PRESENT_SET, 2, 'choix5');
       return conjQuestion('FC2', ['imp', 'fut', 'pres'], [...PRESENT_SET, ...PRESENT_IRR], 3, 'cue');
     },
     defi() {
@@ -1348,7 +1403,7 @@
       const toks = [...s1.toks, ...toks2];
       const text = s1.text + ' ' + joinToks(toks2);
       const sen = { ...s1, toks, text };
-      return dicteeQuestion(sen, 'FD1', 'defi', { text: 'Dictée défi : deux phrases. Écoute bien, puis écris-les.', groups: [...s1.groups, joinToks(toks2)] });
+      return dicteeQuestion(sen, 'FD1', 'defi', { text: 'Dictée défi : deux phrases. Écoute bien, puis choisis la bonne écriture de chaque mot.', groups: [...s1.groups, joinToks(toks2)] });
     },
   };
 
