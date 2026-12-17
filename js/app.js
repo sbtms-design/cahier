@@ -446,10 +446,10 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="h3d">L’hôtel</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="h3d">Hôtel 3D</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
           <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
-        <button class="heroHouse" data-act="h3d" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
+        <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
       </section>
       <h2>Matières</h2>
       <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
@@ -1423,6 +1423,29 @@
     return h;
   };
   const RM = () => A.house.room(P().house);
+  /* L'hôtel 3D est un autre jeu : il a sa propre maison (pièces, objets, tenue). Seules les pièces d'or sont communes.
+     Au premier passage, il part d'une copie de l'hôtel actuel ; l'hôtel en pixels retrouve ses pièces de 8 × 8. */
+  const H3P = () => {
+    const p = P();
+    if (!p.house3d) {
+      const h = HP();
+      p.house3d = JSON.parse(JSON.stringify(h));
+      for (const r of h.rooms) {
+        const g = r.g;
+        delete r.g;
+        if (g && (g.w < 8 || g.d < 8 || g.w > 8 || g.d > 8))
+          r.placed = r.placed.filter((o) => {
+            const it = A.item(o.id);
+            const ok = !it || (o.side !== undefined ? o.s < 8 : A.house.footprint(o).every(([x, y]) => x < 8 && y < 8));
+            if (!ok) h.stock[o.id] = (h.stock[o.id] || 0) + 1;
+            return ok;
+          });
+      }
+      for (const k of ['stair3d', 'doorX', 'needs', 'talents', 'theme']) delete h[k];
+      save();
+    }
+    return A.house.norm(p.house3d);
+  };
   const DOORC = ['#2f9c95', '#e0675a', '#5a8fd6', '#9a6fd0'];
   const owners = () => Object.keys(S.profiles).slice(0, 4).map((id, i) => ({ id, color: DOORC[i] }));
   const persoOf = (o) => A.house.norm(o.house || A.house.newHouse()).perso;
@@ -1511,13 +1534,6 @@
     const p = P(),
       h = HP();
     if (H.view === 'visit' && !S.profiles[H.visit]) H.view = 'hall';
-    if (H.view === 'room') {
-      const rr = A.house.room(h);
-      if (rr && rr.g && (rr.g.w !== 8 || rr.g.d !== 8)) {
-        H.view = 'hall';
-        return go(scrH3D);
-      }
-    }
     if (H.view !== 'room') {
       H.sel = -1;
       H.placing = null;
@@ -1533,7 +1549,7 @@
       ctx = `<span>${kind === 'wall' ? 'Touche un mur' : 'Touche le sol'}</span>${kind === 'floor' ? '<button class="btn sm" data-act="hrot">Tourner</button>' : ''}<button class="btn sm ghost" data-act="hcancel">Annuler</button>`;
     } else if (selObj) ctx = `<b>${esc(selIt.name)}</b>${selIt.colors ? '<button class="btn sm" data-act="hcolor">Couleur</button>' : ''}${selIt.kind === 'floor' ? '<button class="btn sm" data-act="hturn">Tourner</button>' : ''}<button class="btn sm" data-act="hmove">Déplacer</button><button class="btn sm ghost" data-act="hstore">Ranger</button><button class="btn sm ghost" data-act="hdesel">OK</button>`;
     const place = H.view === 'hall' ? 'Hall' : H.view === 'visit' ? 'Chez ' + S.profiles[H.visit].name : A.roomType(room.type).name;
-    const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock'], ['h3d', 'Hôtel 3D', 'h3d', '']];
+    const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock']];
     app.innerHTML = `<main class="hotel ${H.tab ? 'open' : ''}">
       <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace"></span><button class="hzoom" data-act="hzoom" aria-label="${H.zoom ? 'Voir toute la pièce' : 'Zoomer'}">${H.zoom ? PXZ.out : PXZ.in}</button><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span></header>
       <div class="hbody"><div class="hstage"><div id="room"></div>${ctx ? `<div class="hctx">${ctx}</div>` : ''}</div>
@@ -1813,7 +1829,7 @@
         if (!el) return;
         el.innerHTML = '';
         g.Hotel3D.open(el, {
-          house: () => HP(),
+          house: () => H3P(),
           save,
           coins: () => P().coins,
           speak: (t) => P().set.autoRead && A.speak(t),
@@ -1830,15 +1846,10 @@
           },
           coinIcon,
           exit: () => go(scrHome),
-          wardrobe: () => {
-            H.view = 'hall';
-            H.tab = 'perso';
-            go(scrHotel);
-          },
         });
       })
       .catch(() => {
-        app.innerHTML = `${topbar('L’hôtel')}<main class="setup"><h1 class="big">L’hôtel en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
+        app.innerHTML = `${topbar('Hôtel 3D')}<main class="setup"><h1 class="big">L’hôtel en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
       });
   }
   ACT.hgo = (v) => {
