@@ -1808,6 +1808,18 @@
           house: () => HP(),
           save,
           coins: () => P().coins,
+          speak: (t) => P().set.autoRead && A.speak(t),
+          api: {
+            buy(price, why) {
+              const p = P();
+              if (p.coins < price) return false;
+              p.coins -= price;
+              p.ledger.push({ d: today(), n: -price, why });
+              save();
+              return true;
+            },
+            roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
+          },
           coinIcon,
           exit: () => go(scrHotel),
         });
