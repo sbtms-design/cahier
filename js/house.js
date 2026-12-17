@@ -538,16 +538,16 @@
     footprint(p) {
       const it = A.item(p.id);
       if (!it || it.kind === 'wall') return [];
-      const w = p.r ? it.d : it.w,
-        d = p.r ? it.w : it.d;
+      const w = p.r % 2 ? it.d : it.w,
+        d = p.r % 2 ? it.w : it.d;
       const cells = [];
       for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) cells.push([p.x + i, p.y + j]);
       return cells;
     },
     canPlace(room, id, x, y, r, ignore = -1) {
       const it = A.item(id);
-      const w = r ? it.d : it.w,
-        d = r ? it.w : it.d;
+      const w = r % 2 ? it.d : it.w,
+        d = r % 2 ? it.w : it.d;
       if (x < 0 || y < 0 || x + w > N || y + d > N) return false;
       const flat = !!it.flat;
       for (let k = 0; k < room.placed.length; k++) {
@@ -636,8 +636,8 @@
         return `<g id="hero" class="hero" data-hero="1" transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)})">${drawPerso(hero.perso, hero.dir || 0, hero.ph || 0, hero)}</g>`;
       };
       for (const { p, k, it } of order) {
-        const w = p.r ? it.d : it.w,
-          d = p.r ? it.w : it.d;
+        const w = p.r % 2 ? it.d : it.w,
+          d = p.r % 2 ? it.w : it.d;
         if (!heroDone && !it.flat) {
           const [cx, cy] = hero.depth || [Math.round(hero.fx), Math.round(hero.fy)];
           const behind = p.x + w <= cx || p.y + d <= cy;

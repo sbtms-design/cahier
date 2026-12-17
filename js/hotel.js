@@ -63,7 +63,7 @@
   const TWH = 32,
     THH = 16; // demi-case
   // emprise d'un objet du catalogue, rotation comprise
-  const dims = (p, it) => (p.r ? [it.d, it.w] : [it.w, it.d]);
+  const dims = (p, it) => (p.r % 2 ? [it.d, it.w] : [it.w, it.d]);
   const tShift = (x, y) => [(x - y) * TWH, (x + y) * THH];
 
   // sprite d'un objet posé au sol, dessiné à l'origine puis décalé
