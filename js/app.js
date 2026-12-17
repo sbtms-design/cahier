@@ -445,7 +445,7 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="h3d">Hôtel 3D</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
           <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
         <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
