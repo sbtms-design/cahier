@@ -376,5 +376,19 @@
   // catégorie de boutique conseillée pour chaque espace
   for (const h of [{ id: 'bandeau', name: 'Bandeau de sport', price: 30 }, { id: 'astro', name: 'Casque d’astronaute', price: 300 }]) if (!A.PERSO.hats.some((x) => x.id === h.id)) A.PERSO.hats.push(h);
   if (A.avatar) A.PERSO.styles = A.avatar.STYLES;
-  A.hotel.ROOMCAT = { chambre: 'chambre', salon: 'salon', cuisine: 'cuisine', jeux: 'jeux', jardin: 'jardin', grenier: 'tout', sport: 'sport', cinema: 'cinema', piscine: 'piscine', observatoire: 'ciel' };
+  /* ----- Salle de bain (lavabo, toilettes, baignoire) ----- */
+  Object.assign(k.M, {
+    lavabo: (x, y, w, d, c) => k.box(x + 0.42, y + 0.4, 0, 0.16, 0.2, 34, '#f1ede4') + k.box(x + 0.15, y + 0.2, 34, 0.7, 0.6, 9, c) + k.box(x + 0.25, y + 0.3, 41, 0.5, 0.4, 3, '#9fd8ea') + k.box(x + 0.47, y + 0.22, 43, 0.06, 0.06, 12, '#adb5bd'),
+    toilettes: (x, y, w, d, c) => k.box(x + 0.3, y + 0.32, 0, 0.36, 0.36, 22, '#f6f3ee') + k.ell(x + 0.48, y + 0.5, 22, 13, 8, c) + k.ell(x + 0.48, y + 0.5, 23, 8, 5, '#dfe6ea') + k.box(x + 0.15, y + 0.25, 0, 0.18, 0.5, 46, '#f6f3ee') + k.box(x + 0.14, y + 0.24, 46, 0.2, 0.52, 3, c),
+    baignoire: (x, y, w, d, c) => k.box(x + 0.05, y + 0.05, 0, w - 0.1, d - 0.1, 30, c) + k.box(x + 0.15, y + 0.15, 28, w - 0.3, d - 0.3, 3, '#9fd8ea') + k.ell(x + w * 0.35, y + d * 0.45, 32, 7, 4, '#ffffff') + k.ell(x + w * 0.55, y + d * 0.55, 32, 9, 5, '#ffffff') + k.box(x + 0.08, y + d / 2 - 0.05, 30, 0.06, 0.1, 14, '#adb5bd'),
+  });
+  for (const it of [
+    { id: 'lavabo', name: 'Lavabo', price: 120, model: 'lavabo', kind: 'floor', w: 1, d: 1, color: '#f6f3ee', colors: ['#f6f3ee', '#9fd8ea', '#ff8fa3'], cat: 'bain', hh: 60 },
+    { id: 'toilettes', name: 'Toilettes', price: 120, model: 'toilettes', kind: 'floor', w: 1, d: 1, color: '#f6f3ee', colors: ['#f6f3ee', '#5a8fd6', '#e2b33b'], cat: 'bain', hh: 50 },
+    { id: 'baignoire', name: 'Baignoire', price: 260, model: 'baignoire', kind: 'floor', w: 2, d: 1, color: '#f6f3ee', colors: ['#f6f3ee', '#ff8fa3', '#5a8fd6'], cat: 'bain', hh: 40 },
+  ])
+    if (!A.item(it.id)) A.CATALOG.push(it);
+  if (!A.SHOPCATS.some((x) => x[0] === 'bain')) A.SHOPCATS.splice(A.SHOPCATS.length - 2, 0, ['bain', 'Salle de bain']);
+  addRoom({ type: 'bain', name: 'Salle de bain', price: 350, wall: 'w14', floor: 'f7' });
+  A.hotel.ROOMCAT = { chambre: 'chambre', salon: 'salon', cuisine: 'cuisine', jeux: 'jeux', jardin: 'jardin', grenier: 'tout', sport: 'sport', cinema: 'cinema', piscine: 'piscine', observatoire: 'ciel', bain: 'bain' };
 })(typeof window !== 'undefined' ? window : globalThis);
