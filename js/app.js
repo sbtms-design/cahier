@@ -1806,6 +1806,7 @@
         el.innerHTML = '';
         g.Hotel3D.open(el, {
           house: () => HP(),
+          save,
           coins: () => P().coins,
           coinIcon,
           exit: () => go(scrHotel),
