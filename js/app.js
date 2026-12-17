@@ -145,7 +145,8 @@
     return n;
   };
   /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
-  const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }];
+  // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
+  const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
   const starTotal = () => Object.values(P().notions).reduce((t, n) => t + Math.max(0, n.stars || 0), 0);
   const multLvl = () => {
     const p = P();
@@ -1363,7 +1364,7 @@
     let multUpHTML = '';
     if (p.multUp) {
       const m = MULT[p.multUp].m;
-      multUpHTML = `<div class="multup"><span class="mult big">${fmtM(m)}</span><div><b>Nouveau multiplicateur : ${fmtM(m)} !</b><p>Tu as ${starTotal()} étoiles. Maintenant, tes pièces comptent ${m === 1.5 ? 'une fois et demie' : m === 2 ? 'double' : 'triple'}.</p></div></div>`;
+      multUpHTML = `<div class="multup"><span class="mult big">${fmtM(m)}</span><div><b>Nouveau multiplicateur : ${fmtM(m)} !</b><p>Tu as ${starTotal()} étoiles. Maintenant, tes pièces comptent ${m === 1.5 ? 'une fois et demie' : m === 2 ? 'double' : m === 3 ? 'triple' : m === 4 ? 'quadruple' : m + ' fois plus'}.</p></div></div>`;
       delete p.multUp;
       if (p.set.fx === 'anime') setTimeout(confetti, 400);
       save();
