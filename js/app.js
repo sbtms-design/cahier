@@ -446,10 +446,10 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="h3d">Hôtel 3D</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="h3d">L’hôtel</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
           <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
-        <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
+        <button class="heroHouse" data-act="h3d" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
       </section>
       <h2>Matières</h2>
       <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
@@ -1511,6 +1511,13 @@
     const p = P(),
       h = HP();
     if (H.view === 'visit' && !S.profiles[H.visit]) H.view = 'hall';
+    if (H.view === 'room') {
+      const rr = A.house.room(h);
+      if (rr && rr.g && (rr.g.w !== 8 || rr.g.d !== 8)) {
+        H.view = 'hall';
+        return go(scrH3D);
+      }
+    }
     if (H.view !== 'room') {
       H.sel = -1;
       H.placing = null;
@@ -1822,7 +1829,12 @@
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
           },
           coinIcon,
-          exit: () => go(scrHotel),
+          exit: () => go(scrHome),
+          wardrobe: () => {
+            H.view = 'hall';
+            H.tab = 'perso';
+            go(scrHotel);
+          },
         });
       })
       .catch(() => {
