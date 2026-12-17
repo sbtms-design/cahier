@@ -281,6 +281,7 @@
   const go = (fn, ...args) => {
     A.hush();
     if (fn !== scrZoo && g.ZooGame && $('#zoohost')) g.ZooGame.close();
+    if (fn !== scrH3D && g.Hotel3D && $('#h3host')) g.Hotel3D.close();
     screen = { fn, args };
     fn(...args);
     window.scrollTo(0, 0);
@@ -1440,6 +1441,7 @@
   const swatches = (key, list) => `<div class="swl">${list.map((c, i) => `<button class="swb ${(HP().perso[key] || 0) === i ? 'on' : ''}" style="background:${c}" data-act="perso" data-arg="${key},${i}" aria-label="couleur ${i + 1}"></button>`).join('')}</div>`;
   // icônes pixel du dock
   const PXI = {
+    h3d: '<path d="M12 2 21 7v10l-9 5-9-5V7z" fill="#ffd23f"/><path d="M12 12 21 7v10l-9 5z" fill="#e0a400"/><path d="M12 12 3 7v10l9 5z" fill="#f2c230"/><path d="M12 2 21 7l-9 5-9-5z" fill="#fff1b8"/>',
     hall: '<rect x="3" y="9" width="18" height="12" fill="#ffd23f"/><rect x="1" y="7" width="22" height="3" fill="#e0675a"/><rect x="5" y="3" width="14" height="4" fill="#e0675a"/><rect x="10" y="14" width="4" height="7" fill="#8a5a3c"/><rect x="5" y="12" width="3" height="3" fill="#9fd4ec"/><rect x="16" y="12" width="3" height="3" fill="#9fd4ec"/>',
     lift: '<rect x="4" y="2" width="16" height="20" fill="#d9a441"/><rect x="6" y="4" width="6" height="18" fill="#8fa3bf"/><rect x="12" y="4" width="6" height="18" fill="#7d92b0"/><rect x="9" y="7" width="6" height="2" fill="#ffd23f"/><rect x="10" y="5" width="4" height="2" fill="#ffd23f"/>',
     shop: '<rect x="3" y="8" width="18" height="13" fill="#e0675a"/><rect x="3" y="8" width="18" height="3" fill="#ffd6c9"/><rect x="8" y="3" width="2" height="6" fill="#8a5a3c"/><rect x="14" y="3" width="2" height="6" fill="#8a5a3c"/><rect x="8" y="3" width="8" height="2" fill="#8a5a3c"/><rect x="10" y="13" width="4" height="4" fill="#ffd23f"/>',
@@ -1523,7 +1525,7 @@
       ctx = `<span>${kind === 'wall' ? 'Touche un mur' : 'Touche le sol'}</span>${kind === 'floor' ? '<button class="btn sm" data-act="hrot">Tourner</button>' : ''}<button class="btn sm ghost" data-act="hcancel">Annuler</button>`;
     } else if (selObj) ctx = `<b>${esc(selIt.name)}</b>${selIt.colors ? '<button class="btn sm" data-act="hcolor">Couleur</button>' : ''}${selIt.kind === 'floor' ? '<button class="btn sm" data-act="hturn">Tourner</button>' : ''}<button class="btn sm" data-act="hmove">Déplacer</button><button class="btn sm ghost" data-act="hstore">Ranger</button><button class="btn sm ghost" data-act="hdesel">OK</button>`;
     const place = H.view === 'hall' ? 'Hall' : H.view === 'visit' ? 'Chez ' + S.profiles[H.visit].name : A.roomType(room.type).name;
-    const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock']];
+    const dock = [['hall', 'Hall', 'hgo', 'hall'], ['lift', 'Ascenseur', 'htab', 'pieces'], ['shop', 'Boutique', 'htab', 'meubles'], ...(room ? [['deco', 'Murs et sols', 'htab', 'deco']] : []), ['perso', 'Garde-robe', 'htab', 'perso'], ['stock', 'Mes objets', 'htab', 'stock'], ['h3d', 'Hôtel 3D', 'h3d', '']];
     app.innerHTML = `<main class="hotel ${H.tab ? 'open' : ''}">
       <header class="hhud"><button class="hback" data-act="home">${pxi('back')}<span>Exercices</span></button><span class="hplace"></span><button class="hzoom" data-act="hzoom" aria-label="${H.zoom ? 'Voir toute la pièce' : 'Zoomer'}">${H.zoom ? PXZ.out : PXZ.in}</button><span class="coins lg" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span></header>
       <div class="hbody"><div class="hstage"><div id="room"></div>${ctx ? `<div class="hctx">${ctx}</div>` : ''}</div>
@@ -1777,6 +1779,40 @@
       })
       .catch(() => {
         app.innerHTML = `${topbar('Le zoo')}<main class="setup"><h1 class="big">Le zoo n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="zoo">Réessayer</button></main>`;
+      });
+  }
+  /* ===================== L'hôtel en 3D (lot 1, chargé seulement quand on l'ouvre) ===================== */
+  let h3dLoading = null;
+  const loadH3D = () =>
+    h3dLoading ||
+    (h3dLoading = new Promise((ok, ko) => {
+      if (g.Hotel3D) return ok();
+      const sc = document.createElement('script');
+      sc.src = 'js/hotel3d.js';
+      sc.onload = () => ok();
+      sc.onerror = () => {
+        h3dLoading = null;
+        ko();
+      };
+      document.head.appendChild(sc);
+    }));
+  ACT.h3d = () => go(scrH3D);
+  function scrH3D() {
+    app.innerHTML = `<div class="h3host" id="h3host"><div class="zload0">Ouverture de l’hôtel…</div></div>`;
+    loadH3D()
+      .then(() => {
+        const el = $('#h3host');
+        if (!el) return;
+        el.innerHTML = '';
+        g.Hotel3D.open(el, {
+          house: () => HP(),
+          coins: () => P().coins,
+          coinIcon,
+          exit: () => go(scrHotel),
+        });
+      })
+      .catch(() => {
+        app.innerHTML = `${topbar('L’hôtel')}<main class="setup"><h1 class="big">L’hôtel en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
       });
   }
   ACT.hgo = (v) => {
@@ -2240,5 +2276,5 @@
   });
   for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
   ACT.who();
-  g.__app = { S, go, scrHome, scrHotel, scrZoo, ACT, get H() { return H; }, get Q() { return Q; } };
+  g.__app = { S, go, scrHome, scrHotel, scrZoo, scrH3D, ACT, get H() { return H; }, get Q() { return Q; } };
 })(window);
