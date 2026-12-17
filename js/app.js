@@ -1487,7 +1487,7 @@
       out = rt ? !!rt.out : false;
     const stockIds = Object.keys(h.stock).filter((k) => h.stock[k] > 0 && A.item(k));
     if (H.tab === 'meubles') {
-      const items = A.CATALOG.filter((c) => !c.badge && (H.cat === 'tout' || c.cat === H.cat));
+      const items = A.CATALOG.filter((c) => !c.badge && !c.only3d && (H.cat === 'tout' || c.cat === H.cat));
       return `<div class="cats">${A.SHOPCATS.map(([k, v]) => `<button class="${H.cat === k ? 'on' : ''}" data-act="hcat" data-arg="${k}">${v}</button>`).join('')}</div>
         <div class="shop">${items.map((c) => `<div class="item">${A.px.itemPreview(c.id)}<b>${esc(c.name)}</b>${c.colors ? `<span class="small">${c.colors.length} couleurs</span>` : ''}<button class="btn sm" data-act="buy" data-arg="${c.id}" ${p.coins < c.price || (out && c.kind === 'wall') ? 'disabled' : ''}>${coinIcon} ${c.price}</button></div>`).join('')}</div>
         ${out ? '<p class="small">Les objets muraux ne se posent pas dehors.</p>' : room ? '' : '<p class="small">Tes achats sont rangés dans « Mes objets » : pose-les depuis un de tes espaces.</p>'}`;
@@ -1516,7 +1516,7 @@
       const others = Object.values(S.profiles).filter((o) => o.id !== p.id);
       return `<div class="shop rooms">
         <div class="item"><span class="liftic">${pxi('hall')}</span><b>Le hall</b><button class="btn sm ${H.view === 'hall' ? 'ghost' : ''}" data-act="hgo" data-arg="hall">${H.view === 'hall' ? 'Tu y es' : 'Y aller'}</button></div>
-        ${A.ROOMTYPES.map((r) => {
+        ${A.ROOMTYPES.filter((r) => !r.only3d).map((r) => {
           const idx = h.rooms.findIndex((x) => x.type === r.type);
           const here = H.view === 'room' && idx === h.cur;
           return `<div class="item">${A.px.roomThumb(r.type)}<b>${esc(r.name)}</b>${idx >= 0 ? `<button class="btn sm ${here ? 'ghost' : ''}" data-act="hroom" data-arg="${idx}">${here ? 'Tu y es' : 'Y aller'}</button>` : `<button class="btn sm" data-act="buyroom" data-arg="${r.type}" ${p.coins < r.price ? 'disabled' : ''}>${coinIcon} ${r.price}</button>`}</div>`;
