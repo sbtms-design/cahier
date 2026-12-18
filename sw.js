@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-18-hotel3d-joystick';
+const CACHE = 'appli-2026-12-18-hotel3d-portes-tournent';
 const FILES = [
  "./",
  "css/app.css",
