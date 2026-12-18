@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-18-ambiance-retour';
+const CACHE = 'appli-2026-12-18-mes-yeux';
 const FILES = [
  "./",
  "css/app.css",
