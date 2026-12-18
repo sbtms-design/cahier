@@ -1,7 +1,8 @@
-const CACHE = 'appli-2026-12-18-plan-pieces';
+const CACHE = 'appli-2026-12-19-reperes-accueil';
 const FILES = [
  "./",
  "css/app.css",
+ "css/jeux.css",
  "favicon.png",
  "fonts/4739a03e5d47.woff2",
  "fonts/97a8d656ca6d.woff2",

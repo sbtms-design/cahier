@@ -446,10 +446,14 @@
         <div class="heroTxt">
           <div class="hi">${avatarSVG(p.avatar, 64)}<div><h1 class="big">Salut ${esc(p.name)} !</h1><p>${st.current > 1 ? `${st.current} jours d’affilée, continue !` : 'Prêt pour une petite séance ?'}</p></div></div>
           <button class="btn big go" data-act="seance">Ma séance du jour<small>${p.set.seance} minutes · ${esc(nextSubj.name)}${due ? ' · une révision prévue' : ''}</small></button>
-          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="hotel">L’hôtel</button><button class="btn ghost" data-act="h3d">Hôtel 3D</button><button class="btn ghost" data-act="zoo">Le zoo</button><button class="btn ghost" data-act="who">Changer de joueur</button></div>
+          <div class="hrow"><span class="coins lg">${coinIcon}<b>${p.coins}</b> pièces ${multBadge()}</span><button class="btn ghost" data-act="who">Changer de joueur</button></div>
           <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
-        <button class="heroHouse" data-act="hotel" aria-label="Entrer dans l’hôtel"><div id="hallmini"></div><span class="hotelGo">Entrer dans l’hôtel</span></button>
+        <div class="games">
+          <button class="game g3d" data-act="h3d"><span class="gimg"${(() => { const u = h3Thumb(); return u ? ` style="background-image:url(${u})"` : ''; })()}></span><b>Hôtel 3D</b></button>
+          <button class="game heroHouse" data-act="hotel"><span class="gpx"><div id="hallmini"></div></span><b>L’hôtel</b></button>
+          <button class="game gzoo" data-act="zoo"><span class="gimg"></span><b>Le zoo</b></button>
+        </div>
       </section>
       <h2>Matières</h2>
       <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
@@ -1756,7 +1760,7 @@
     const el = $('#hallmini');
     if (!el) return;
     const def = A.hotel.hallDef({ actors: hallActors(), owners: owners() });
-    A.px.mount(el, def, { maxH: () => 330, overlay: plates(def) });
+    A.px.mount(el, def, { maxH: () => (el.closest('.games') ? el.parentNode.clientHeight || 170 : 330), overlay: plates(def) });
   }
   ACT.hotel = () => {
     H.view = 'hall';
@@ -1806,6 +1810,14 @@
       });
   }
   /* ===================== L'hôtel en 3D (lot 1, chargé seulement quand on l'ouvre) ===================== */
+  const THUMB = 'appli-garcons.h3img.';
+  const h3Thumb = () => {
+    try {
+      return localStorage.getItem(THUMB + P().id);
+    } catch (e) {
+      return null;
+    }
+  };
   let h3dLoading = null;
   const loadH3D = () =>
     h3dLoading ||
@@ -1845,6 +1857,12 @@
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
           },
           coinIcon,
+          // photo de l'hôtel pour l'écran d'accueil (à part de la progression)
+          thumb: (url) => {
+            try {
+              if (url && url.length > 2000) localStorage.setItem(THUMB + P().id, url);
+            } catch (e) {}
+          },
           exit: () => go(scrHome),
         });
       })
