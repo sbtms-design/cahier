@@ -538,8 +538,11 @@
     footprint(p) {
       const it = A.item(p.id);
       if (!it || it.kind === 'wall') return [];
-      const w = p.r % 2 ? it.d : it.w,
-        d = p.r % 2 ? it.w : it.d;
+      // taille réglable (piscines de l'hôtel 3D)
+      const iw = p.sw || it.w,
+        id = p.sd || it.d;
+      const w = p.r % 2 ? id : iw,
+        d = p.r % 2 ? iw : id;
       const cells = [];
       for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) cells.push([p.x + i, p.y + j]);
       return cells;
