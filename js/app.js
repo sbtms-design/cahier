@@ -1855,6 +1855,8 @@
               return true;
             },
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
+            // étoiles gagnées : certains objets de l'hôtel 3D s'ouvrent avec elles (rien n'est retiré)
+            stars: () => starTotal(),
           },
           coinIcon,
           // photo de l'hôtel pour l'écran d'accueil (à part de la progression)
