@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-21-francais-complet';
+const CACHE = 'appli-2026-12-21-programme-complet';
 const FILES = [
  "./",
  "css/app.css",
@@ -15,9 +15,11 @@ const FILES = [
  "icons/maskable-512.png",
  "index.html",
  "js/anglais.js",
+ "js/anglais2.js",
  "js/app.js",
  "js/arts.js",
  "js/avatar.js",
+ "js/complements.js",
  "js/core.js",
  "js/culture.js",
  "js/emc.js",
@@ -26,8 +28,10 @@ const FILES = [
  "js/francais2.js",
  "js/francais3.js",
  "js/geo-cartes.js",
+ "js/geo2.js",
  "js/geographie.js",
  "js/hall.js",
+ "js/histoire.js",
  "js/hotel.js",
  "js/hotel3d.js",
  "js/house.js",
@@ -35,6 +39,7 @@ const FILES = [
  "js/maths-gpa.js",
  "js/maths-nc.js",
  "js/maths.js",
+ "js/maths2.js",
  "js/matieres.js",
  "js/musique.js",
  "js/sciences.js",

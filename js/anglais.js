@@ -990,4 +990,6 @@
     ],
     plus: 'L’anglais est parlé comme langue officielle dans plus de 50 pays : le Royaume-Uni, les États-Unis, le Canada, l’Australie, l’Inde, l’Afrique du Sud… Et chaque pays a son accent ! Un Écossais, un Texan et un Australien ne prononcent pas du tout pareil. Ta tablette parle avec l’accent britannique.',
   });
+  // Outils partagés avec le second lot (anglais2.js)
+  A.EN = { qcm, typed, listenBox, bigPic, bigTxt, en, numW, lesson, capE };
 })(typeof window !== 'undefined' ? window : globalThis);
