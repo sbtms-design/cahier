@@ -450,7 +450,7 @@
           <p class="multinfo">${(() => { const nx = multNext(); return `${multBadge()} <span>${starTotal()} étoile${starTotal() > 1 ? 's' : ''} gagnée${starTotal() > 1 ? 's' : ''} · ${nx ? `encore ${nx.left} pour passer à ${fmtM(nx.m)}` : 'multiplicateur maximum !'}</span>`; })()}</p>
         </div>
         <div class="games">
-          <button class="game g3d" data-act="h3d"><span class="gimg"${(() => { const u = h3Thumb(); return u ? ` style="background-image:url(${u})"` : ''; })()}></span><b>Hôtel 3D</b></button>
+          <button class="game g3d" data-act="h3d"><span class="gimg"${(() => { const u = h3Thumb(); return u ? ` style="background-image:url(${u})"` : ''; })()}></span><b>Ma maison 3D</b></button>
           <button class="game heroHouse" data-act="hotel"><span class="gpx"><div id="hallmini"></div></span><b>L’hôtel</b></button>
           <button class="game gzoo" data-act="zoo"><span class="gimg"></span><b>Le zoo</b></button>
         </div>
@@ -1878,7 +1878,7 @@
         });
       })
       .catch(() => {
-        app.innerHTML = `${topbar('Hôtel 3D')}<main class="setup"><h1 class="big">L’hôtel en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
+        app.innerHTML = `${topbar('Ma maison 3D')}<main class="setup"><h1 class="big">La maison en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
       });
   }
   ACT.hgo = (v) => {
