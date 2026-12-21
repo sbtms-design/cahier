@@ -18,7 +18,7 @@
     { id: 'M', name: 'Mesures', color: '--mes' },
     { id: 'G', name: 'Géométrie', color: '--geo' },
     { id: 'P', name: 'Problèmes et données', color: '--prob' },
-    { id: 'A', name: 'Algèbre et logique', color: '--alg' },
+    { id: 'A', name: 'Logique', color: '--alg' },
   ];
   // Prérequis complets du cahier des charges ; ceux qui ne sont pas encore dans le prototype sont considérés acquis.
   const notions = [

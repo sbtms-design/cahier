@@ -707,12 +707,12 @@
 
   // Retirer des aperçus « Bientôt » ce qui existe maintenant
   maths.upcoming = {
-    N: ['Nombres premiers', 'Nombres relatifs', 'Puissances'],
-    C: ['Priorités opératoires', 'Calcul avec les relatifs'],
-    F: ['Fractions égales', 'Multiplier deux décimaux'],
-    M: ['Aire du disque', 'Volume du pavé', 'Angles au rapporteur'],
-    G: ['Symétrie centrale', 'Pythagore', 'Thalès'],
-    P: ['Échelles', 'Moyenne', 'Probabilités'],
-    A: ['Expressions', 'Équations', 'Fonctions'],
+    N: [],
+    C: [],
+    F: [],
+    M: [],
+    G: [],
+    P: ['Échelles'],
+    A: [],
   };
 })(typeof window !== 'undefined' ? window : globalThis);

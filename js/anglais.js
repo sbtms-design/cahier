@@ -28,11 +28,11 @@
   ];
   // Le reste du programme, du CE2 à la 3e (cycle 3 puis cycle 4, niveaux A1 à A2+), par domaine.
   const upcoming = {
-    P: ['Demander son chemin', 'Faire des achats', 'Raconter sa journée', 'Donner son avis', 'Débattre'],
-    E: ['Comprendre une consigne', 'Chansons et comptines', 'Comprendre une histoire', 'Documents audio authentiques'],
+    P: ['Demander son chemin', 'Faire des achats', 'Raconter sa journée', 'Donner son avis'],
+    E: ['Comprendre une consigne', 'Chansons et comptines', 'Comprendre une histoire'],
     V: ['La maison', 'L’école', 'La nourriture', 'Les vêtements', 'Le temps qu’il fait', 'Sports et loisirs', 'La ville', 'Les métiers'],
-    G: ['can / can’t', 'Le présent simple', 'Le présent en -ing', 'Le prétérit', 'Les comparatifs', 'Le futur', 'Le present perfect', 'Les modaux'],
-    L: ['Lire une carte postale', 'Écrire un message', 'Lire un récit', 'Écrire un récit au passé'],
+    G: ['can / can’t', 'Le présent simple', 'Le présent en -ing'],
+    L: ['Lire une carte postale', 'Écrire un message', 'Lire un récit'],
     C: ['Londres et le Royaume-Uni', 'Halloween, Thanksgiving…', 'Les pays anglophones', 'Grands personnages'],
   };
   const sub = A.subject('anglais') || (A.SUBJECTS.push({ id: 'anglais', name: 'Anglais' }), A.subject('anglais'));

@@ -25,13 +25,13 @@
   ];
   // Le reste du programme, du CE2 à la 3e, par domaine (aperçu sur la carte, débloqué par vagues).
   const upcoming = {
-    D: ['Dictées de textes courts', 'Dictées préparées par thème', 'Autodictée de poésies', 'Dictées type brevet'],
+    D: ['Dictées de textes courts', 'Dictées préparées par thème', 'Autodictée de poésies'],
     O: ['g / ge, c / ç, s / ss', 'Pluriels en -x, -al, -ail', 'Féminin des noms et adjectifs', 'ces / ses, ce / se, c’est / s’est', 'Accord du participe passé', 'leur / leurs, quel / qu’elle', 'Mots invariables'],
-    G: ['Types et formes de phrases', 'Compléments du verbe', 'Compléments circonstanciels', 'Attribut du sujet', 'Pronoms', 'Propositions', 'Voix passive', 'Discours rapporté'],
-    C: ['Passé composé', 'Passé simple', 'Impératif', 'Plus-que-parfait', 'Conditionnel', 'Subjonctif', 'Concordance des temps'],
-    V: ['Ordre alphabétique', 'Synonymes et contraires', 'Familles de mots', 'Préfixes et suffixes', 'Sens propre, sens figuré', 'Racines latines et grecques'],
-    L: ['Comprendre un texte', 'Lire entre les lignes', 'Contes, fables, théâtre', 'Figures de style', 'Mythes et grands textes'],
-    E: ['Ponctuation', 'Enrichir une phrase', 'Écrire un récit', 'Argumenter'],
+    G: ['Types et formes de phrases', 'Compléments du verbe', 'Compléments circonstanciels', 'Attribut du sujet', 'Pronoms', 'Propositions'],
+    C: ['Passé composé', 'Passé simple', 'Impératif', 'Plus-que-parfait', 'Conditionnel'],
+    V: ['Ordre alphabétique', 'Synonymes et contraires', 'Familles de mots', 'Préfixes et suffixes', 'Sens propre, sens figuré'],
+    L: ['Comprendre un texte', 'Lire entre les lignes', 'Contes, fables, théâtre'],
+    E: ['Ponctuation', 'Enrichir une phrase', 'Écrire un récit'],
   };
   const sub = A.subject('francais');
   Object.assign(sub, { active: true, domains, notions, upcoming, tint: { bg: 'var(--mes)', sh: '#1d4f9e' } });

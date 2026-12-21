@@ -52,7 +52,7 @@
   };
 
   /* ---------- Niveaux scolaires ---------- */
-  A.LEVELS = ['CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e'];
+  A.LEVELS = ['CP', 'CE1', 'CE2', 'CM1', 'CM2'];
   A.levelIndex = (l) => A.LEVELS.indexOf(l);
 
   /* ---------- Matières (registre) ---------- */

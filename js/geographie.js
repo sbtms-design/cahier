@@ -22,14 +22,13 @@
     { code: 'GF3', domain: 'F', title: 'Les régions et les grandes villes de France', short: 'Régions et villes', level: 'CM1', prereq: ['GF2'] },
     { code: 'GH1', domain: 'H', title: 'Consommer en France : l’eau et l’énergie', short: 'L’eau et l’énergie', level: 'CM1', prereq: ['GP1'] },
     { code: 'GE1', domain: 'M', title: 'Les pays d’Europe et leurs capitales', short: 'Pays d’Europe', level: 'CM2', prereq: ['GM1'] },
-    { code: 'GM2', domain: 'M', title: 'Le monde habité : où vivent les hommes ?', short: 'Le monde habité', level: '6e', prereq: ['GM1'] },
   ];
-  // Le reste du programme, du CE2 à la 3e (aperçu sur la carte, débloqué par vagues).
+  // Le reste du programme, du CE2 au CM2 (aperçu sur la carte, débloqué par vagues).
   const upcoming = {
-    R: ['Lire un paysage sur une photo', 'Croquis et schémas', 'Latitude et longitude'],
-    F: ['Les outre-mer', 'Les aires urbaines', 'Les espaces productifs', 'Aménager le territoire'],
-    M: ['L’Union européenne', 'La croissance de la population', 'Les ressources limitées', 'Le changement climatique', 'Les villes du monde', 'Les migrations', 'La mondialisation'],
-    H: ['Se loger, travailler, se cultiver', 'Se déplacer', 'Communiquer d’un bout à l’autre du monde', 'Mieux habiter : le développement durable', 'Habiter une métropole', 'Habiter les littoraux', 'Habiter un espace de faible densité'],
+    R: ['Lire un paysage sur une photo', 'Croquis et schémas'],
+    F: ['Les outre-mer'],
+    M: ['L’Union européenne'],
+    H: ['Se loger, travailler, se cultiver', 'Se déplacer', 'Communiquer d’un bout à l’autre du monde', 'Mieux habiter : le développement durable'],
   };
   const sub = { id: 'geo', name: 'Géographie', active: true, domains, notions, upcoming, tint: { bg: 'var(--geo)', sh: '#1d6b66' } };
   // Place la géographie avant la « Culture générale » (encore à venir), sinon à la fin.
@@ -868,42 +867,6 @@
     },
   };
 
-  /* ===================== GM2 : le monde habité ===================== */
-  const GM2_FACTS = [
-    ['Combien d’êtres humains vivent sur la Terre, à peu près ?', '8 milliards', ['8 millions', '800 millions', '80 milliards'], 'Nous sommes un peu plus de 8 milliards depuis 2022. En 1900, nous n’étions que 1,6 milliard.'],
-    ['Quel continent est le plus peuplé ?', 'l’Asie', ['l’Afrique', 'l’Europe', 'l’Amérique du Nord'], 'Près de 6 humains sur 10 vivent en Asie, surtout en Chine et en Inde.'],
-    ['Quels sont les deux pays les plus peuplés du monde ?', 'l’Inde et la Chine', ['la France et l’Allemagne', 'les États-Unis et le Canada', 'le Brésil et l’Argentine'], 'L’Inde et la Chine ont chacune plus de 1,4 milliard d’habitants. L’Inde est passée première en 2023.'],
-    ['Où vit la majorité des humains aujourd’hui ?', 'en ville', ['à la campagne', 'en montagne', 'dans le désert'], 'Depuis 2007, plus de la moitié de l’humanité vit en ville. On parle d’urbanisation.'],
-    ['Pourquoi y a-t-il très peu d’habitants dans le Sahara ?', 'il fait trop chaud et il n’y a presque pas d’eau', ['il fait trop froid', 'il y a trop de forêts', 'c’est interdit'], 'Les déserts chauds manquent d’eau. Les hommes vivent dans les oasis ou le long du Nil.'],
-    ['Pourquoi y a-t-il très peu d’habitants dans le nord du Canada ?', 'il fait trop froid', ['il fait trop chaud', 'il n’y a pas de mer', 'il y a trop de villes'], 'Le grand Nord est un désert froid : le sol gèle presque toute l’année.'],
-    ['Quels sont les trois grands foyers de peuplement du monde ?', 'l’Asie de l’Est, l’Asie du Sud et l’Europe', ['le Sahara, l’Amazonie et la Sibérie', 'l’Australie, le Canada et le Groenland', 'l’Antarctique, l’Arctique et l’Océanie'], 'Ces trois foyers regroupent plus de la moitié de l’humanité : des plaines fertiles, des fleuves, un climat favorable.'],
-    ['Une très grande ville de plusieurs millions d’habitants s’appelle…', 'une métropole', ['un village', 'une commune rurale', 'un hameau'], 'Une métropole concentre habitants, entreprises, universités, aéroports. Paris, Tokyo, New York sont des métropoles mondiales.'],
-    ['Quelle est l’une des plus grandes agglomérations du monde ?', 'Tokyo', ['Lyon', 'Genève', 'Brest'], 'L’agglomération de Tokyo compte environ 37 millions d’habitants, plus de la moitié de la France !'],
-    ['Que mesure la densité de population ?', 'le nombre d’habitants par km²', ['la taille des maisons', 'la hauteur des immeubles', 'le nombre de pays'], 'Densité = nombre d’habitants ÷ superficie en km². En France, environ 120 habitants par km².'],
-    ['Sur quel continent la population augmente-t-elle le plus vite ?', 'l’Afrique', ['l’Europe', 'l’Amérique du Nord', 'l’Océanie'], 'L’Afrique est le continent le plus jeune : sa population pourrait doubler d’ici 2050.'],
-    ['Pourquoi beaucoup d’hommes vivent-ils près des côtes et des fleuves ?', 'pour l’eau, les cultures, la pêche et le commerce', ['parce qu’il y fait toujours froid', 'parce qu’il n’y a pas de routes ailleurs', 'parce que c’est obligatoire'], 'Les littoraux et les vallées offrent de l’eau, des terres fertiles et des voies de transport.'],
-  ];
-  function densQ(tier) {
-    const d = tier === 3 ? pick([25, 40, 75, 120, 250, 400]) : pick([10, 20, 50, 100, 200]);
-    const s = tier === 3 ? pick([8, 12, 16, 24, 30]) : pick([2, 4, 5, 10]);
-    const pop = d * s;
-    return numQ('GM2', 'dens', `Une commune de ${pop.toLocaleString('fr-FR').replace(/\s/g, ' ')} habitants a une superficie de ${s} km². Quelle est sa densité, en habitants par km² ?`, d, 'hab/km²', `${pop} ÷ ${s} = ${d} habitants par km².`, 'Densité = nombre d’habitants ÷ superficie. C’est une division.', {
-      diagnose: (r) => (A.num(r) === pop * s ? { key: 'dens-mult', msg: 'Il ne faut pas multiplier : on partage les habitants entre les km². C’est une division.' } : null),
-    });
-  }
-  A.GEN.GM2 = {
-    main(tier) {
-      const r = Math.random();
-      if (r < 0.2) return tapQ('GM2', 'monde', 'conts', CONTS, 'Asie', 'Touche le continent le plus peuplé du monde.', { hint: 'Près de 6 humains sur 10 vivent sur ce continent, où sont la Chine et l’Inde.', solution: 'L’Asie est le continent le plus peuplé : la Chine, l’Inde, le Japon, l’Indonésie…' });
-      if (tier >= 2 && r < 0.35) return densQ(tier);
-      if (tier >= 2 && r < 0.45) return tapQ('GM2', 'monde', 'conts', CONTS, 'Afrique', 'Touche le continent dont la population augmente le plus vite.', { hint: 'C’est le continent le plus jeune, au sud de l’Europe.', solution: 'L’Afrique : sa population grandit très vite et pourrait doubler d’ici 2050.' });
-      return pickFact('GM2', 'f', tier === 1 ? GM2_FACTS.slice(0, 6) : GM2_FACTS);
-    },
-    defi() {
-      return A.chance(0.5) ? densQ(3) : pickFact('GM2', 'f', GM2_FACTS.slice(6));
-    },
-  };
-
   /* ===================== Leçons ===================== */
   const L = (code, hooks, screens, plus) => (A.LESSONS[code] = { hooks, screens: [...screens, 'ex', 'check'], plus });
   const H = (title, text) => ({ title, text });
@@ -997,15 +960,5 @@
       H('Consommer moins', 'Prendre une douche plutôt qu’un bain, fermer le robinet en se brossant les dents, éteindre la lumière : chaque geste préserve l’eau et l’énergie.'),
     ],
     H('Pour aller plus loin', 'Toute l’eau de la Terre tient dans une boule de 1 400 km de diamètre. Mais l’eau douce liquide, celle qu’on peut boire, n’est qu’une toute petite bille de 270 km ! C’est pour ça qu’il faut la protéger.')
-  );
-  L('GM2',
-    [H('8 milliards', 'Si on comptait les habitants de la Terre, un par seconde, sans dormir, il faudrait plus de 250 ans ! Mais où vivent-ils tous ?'), H('Des terres pleines, des terres vides', 'Certains endroits sont noirs de monde, comme Tokyo. D’autres sont presque vides, comme le Sahara ou le Groenland. Pourquoi ?')],
-    [
-      H('Les foyers de peuplement', 'Plus de la moitié des humains vivent dans trois grands foyers : l’Asie de l’Est (Chine, Japon), l’Asie du Sud (Inde) et l’Europe. Ce sont des plaines, près des fleuves et des côtes.'),
-      H('Les déserts humains', 'Il y a peu d’habitants là où il fait trop chaud et sec (le Sahara), trop froid (le Grand Nord, l’Antarctique), trop haut (les grandes montagnes) ou dans les forêts très denses (l’Amazonie).'),
-      H('La densité', 'La densité, c’est le nombre d’habitants par km². On la calcule en divisant le nombre d’habitants par la superficie. 1 000 habitants sur 10 km² : 1 000 ÷ 10 = 100 habitants par km².'),
-      H('Un monde de villes', 'Aujourd’hui, plus de la moitié des humains vivent en ville. Les plus grandes villes du monde, comme Tokyo, Delhi ou Shanghai, comptent plus de 25 millions d’habitants.'),
-    ],
-    H('Pour aller plus loin', 'Monaco est le pays le plus dense du monde : plus de 18 000 habitants par km² ! À l’opposé, la Mongolie compte à peine 2 habitants par km², et le Groenland moins de 1. La France est autour de 120.')
   );
 })(typeof window !== 'undefined' ? window : globalThis);
