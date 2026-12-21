@@ -31,7 +31,7 @@
   Object.assign(sub.upcoming, { O: [], G: [], C: [], V: [], L: [], E: ['Écrire un récit'] });
   const st = (p, c) => ((p.notions || {})[c] || {}).stars || 0;
   A.BADGES_EXTRA = (A.BADGES_EXTRA || []).concat([
-    { id: 'grammairien', name: 'Grammairien', desc: 'Toutes les notions de grammaire réussies', test: (p) => ['FG1', 'FG2', 'FG3', 'FG4', 'FG5', 'FG6', 'FG7', 'FG8'].every((c) => st(p, c) >= 1) },
+    { id: 'as-grammaire', name: 'As de la grammaire', desc: 'Toutes les notions de grammaire réussies', test: (p) => ['FG1', 'FG2', 'FG3', 'FG4', 'FG5', 'FG6', 'FG7', 'FG8'].every((c) => st(p, c) >= 1) },
     { id: 'zero-faute', name: 'Zéro faute', desc: 'Toutes les notions d’orthographe réussies', test: (p) => ['FO1', 'FO2', 'FO3', 'FO4', 'FO5', 'FO6', 'FO7', 'FO8', 'FO9'].every((c) => st(p, c) >= 1) },
   ]);
 

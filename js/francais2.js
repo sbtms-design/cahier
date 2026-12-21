@@ -28,7 +28,7 @@
   sub.upcoming.L = ['Contes, fables, théâtre'];
   const st = (p, c) => ((p.notions || {})[c] || {}).stars || 0;
   A.BADGES_EXTRA = (A.BADGES_EXTRA || []).concat([
-    { id: 'conjugueur', name: 'As de la conjugaison', desc: 'Les 6 notions de conjugaison réussies', test: (p) => ['FC1', 'FC2', 'FC3', 'FC4', 'FC5', 'FC6'].every((c) => st(p, c) >= 1) },
+    { id: 'maitre-conjugaison', name: 'Maître de la conjugaison', desc: 'Les 7 notions de conjugaison réussies', test: (p) => ['FC1', 'FC2', 'FC3', 'FC4', 'FC5', 'FC6', 'FC7'].every((c) => st(p, c) >= 1) },
     { id: 'lecteur', name: 'Grand lecteur', desc: 'Lecture et vocabulaire réussis', test: (p) => ['FL1', 'FL2', 'FV1', 'FV2'].every((c) => st(p, c) >= 1) },
   ]);
 
