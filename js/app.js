@@ -1854,6 +1854,15 @@
               save();
               return true;
             },
+            // revente d'un objet de l'hôtel 3D (70 % du prix, après confirmation dans l'hôtel)
+            sell(n, why) {
+              const p = P();
+              n = Math.max(0, Math.round(n));
+              p.coins += n;
+              p.ledger.push({ d: today(), n, why });
+              save();
+              return true;
+            },
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
             // étoiles gagnées : certains objets de l'hôtel 3D s'ouvrent avec elles (rien n'est retiré)
             stars: () => starTotal(),
