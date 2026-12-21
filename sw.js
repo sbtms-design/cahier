@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-21-cp-cm2';
+const CACHE = 'appli-2026-12-21-matieres-ce2-cm2';
 const FILES = [
  "./",
  "css/app.css",
@@ -16,9 +16,12 @@ const FILES = [
  "index.html",
  "js/anglais.js",
  "js/app.js",
+ "js/arts.js",
  "js/avatar.js",
  "js/core.js",
  "js/culture.js",
+ "js/emc.js",
+ "js/eps.js",
  "js/francais.js",
  "js/geo-cartes.js",
  "js/geographie.js",
@@ -30,6 +33,9 @@ const FILES = [
  "js/maths-gpa.js",
  "js/maths-nc.js",
  "js/maths.js",
+ "js/matieres.js",
+ "js/musique.js",
+ "js/sciences.js",
  "js/zoo.js",
  "manifest.webmanifest"
 ];

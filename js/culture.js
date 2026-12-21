@@ -29,7 +29,7 @@
   // Le reste du programme (aperçu sur la carte, débloqué par vagues).
   const upcoming = {
     H: ['L’Égypte des pharaons', 'Les Grecs et les dieux de l’Olympe', 'Les grandes découvertes', 'Louis XIV et Versailles', 'Napoléon', 'La Première Guerre mondiale', 'La Seconde Guerre mondiale', 'Les symboles de la République'],
-    S: ['Les plantes et les graines', 'Les chaînes alimentaires', 'Les dinosaures', 'Volcans et séismes', 'L’électricité', 'Bien manger, bien dormir', 'Le climat et les saisons'],
+    S: ['Les dinosaures'],
     D: ['Les contes et leurs auteurs', 'Les grands peintres', 'Les instruments de musique', 'Les fables de La Fontaine', 'L’aventure spatiale'],
   };
   const sub = A.subject('culture') || (A.SUBJECTS.push({ id: 'culture', name: 'Culture générale' }), A.subject('culture'));
