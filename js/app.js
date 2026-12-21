@@ -1866,6 +1866,8 @@
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
             // étoiles gagnées : certains objets de l'hôtel 3D s'ouvrent avec elles (rien n'est retiré)
             stars: () => starTotal(),
+            // date d'anniversaire entrée par le parent (fête dans la maison)
+            birthday: () => P().birth || '',
           },
           coinIcon,
           // photo de l'hôtel pour l'écran d'accueil (à part de la progression)
@@ -2213,6 +2215,7 @@
         <label>Questions Défi<select id="s-defi">${[[0.1, 'Occasionnelles'], [0.3, 'Fréquentes'], [0, 'Aucune']].map(([v, l]) => `<option value="${v}" ${p.set.defi === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Retours après une réponse<select id="s-fx"><option value="anime" ${p.set.fx === 'anime' ? 'selected' : ''}>Animés et sonores</option><option value="sobre" ${p.set.fx === 'sobre' ? 'selected' : ''}>Sobres</option></select></label>
         <label>Barème des pièces<select id="s-coin">${[0.5, 0.75, 1, 1.5, 2].map((v) => `<option value="${v}" ${p.set.coinScale === v ? 'selected' : ''}>× ${String(v).replace('.', ',')}</option>`).join('')}</select></label>
+        <label>Anniversaire (pour la fête dans la maison 3D)<input id="s-birth" type="date" value="${esc(p.birth || '')}"></label>
         <label>Code parent (4 chiffres)<input id="s-code" inputmode="numeric" maxlength="4" value="${esc(S.code)}"></label>
       </div><button class="btn" data-act="psave">Enregistrer les réglages</button></section>
       <section class="panel"><h2>Sauvegarde</h2>
@@ -2238,6 +2241,9 @@
     p.set.defi = Number($('#s-defi').value);
     p.set.fx = $('#s-fx').value;
     p.set.coinScale = Number($('#s-coin').value);
+    const bd = $('#s-birth') && $('#s-birth').value;
+    if (bd && /^\d{4}-\d{2}-\d{2}$/.test(bd)) p.birth = bd;
+    else if ($('#s-birth') && !bd) delete p.birth;
     const c = $('#s-code').value.trim();
     if (/^\d{4}$/.test(c)) S.code = c;
     else toast('Le code doit avoir 4 chiffres');
