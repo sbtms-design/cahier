@@ -116,7 +116,11 @@
   /* ===================== Règles de progression ===================== */
   const maths = A.subject('maths');
   const ACTIVE = () => A.SUBJECTS.filter((s) => s.active && s.notions);
-  const ALLN = () => ACTIVE().flatMap((s) => s.notions);
+  // programme scolaire d'un côté (séance du jour, pièces, multiplicateur), spécialités de l'autre (étoiles et commerces)
+  const SCHOOL = () => ACTIVE().filter((s) => !s.spec);
+  const SPECS = () => ACTIVE().filter((s) => s.spec);
+  const ALLN = () => SCHOOL().flatMap((s) => s.notions);
+  const isSpec = (code) => SPECS().some((s) => s.notions.some((n) => n.code === code));
   const subjOf = (code) => A.SUBJECTS.find((s) => (s.notions || []).some((n) => n.code === code)) || maths;
   let CUR = 'maths'; // matière affichée (carte, tableau de bord)
   const sizeOf = (code, k, def) => {
@@ -147,7 +151,7 @@
   /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
   // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
   const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
-  const starTotal = () => Object.values(P().notions).reduce((t, n) => t + Math.max(0, n.stars || 0), 0);
+  const starTotal = () => Object.entries(P().notions).reduce((t, [c, n]) => t + (isSpec(c) ? 0 : Math.max(0, n.stars || 0)), 0);
   const multLvl = () => {
     const p = P();
     const k = MULT.reduce((a, t, i) => (starTotal() >= t.at ? i : a), 0);
@@ -455,8 +459,10 @@
           <button class="game gzoo" data-act="zoo"><span class="gimg"></span><b>Le zoo</b></button>
         </div>
       </section>
-      <h2>Matières</h2>
-      <div class="subjects">${A.SUBJECTS.map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
+      <h2>Programme scolaire</h2>
+      <div class="subjects">${A.SUBJECTS.filter((s) => !s.spec).map((s) => (s.active ? `<button class="subj on" data-act="map" data-arg="${s.id}"${s.tint ? ` style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"` : ''}><b>${s.name}</b><span>${s.notions.filter((n) => NS(n.code).stars > 0).length} notions sur ${s.notions.length} réussies</span></button>` : `<div class="subj off"><b>${s.name}</b><span>Bientôt · ${s.note}</span></div>`)).join('')}</div>
+      <h2 class="spech">Spécialités<small>10 étoiles : ton diplôme, pour ouvrir un commerce dans ta ville</small></h2>
+      <div class="subjects specs">${SPECS().map((s) => { const n = A.specStars(p, s.id); return `<button class="subj on" data-act="map" data-arg="${s.id}" style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"><b>${s.name}</b><span class="dipl"><i style="width:${Math.min(100, n * 10)}%"></i></span><span>${n >= 10 ? `Diplômé · ${n} étoiles` : `${n} étoile${n > 1 ? 's' : ''} sur 10`}</span></button>`; }).join('')}</div>
       <div class="tiles">
         <button class="tile" data-act="dash"><b>Mes progrès</b><span>Niveau, courbe, records</span></button>
         <button class="tile" data-act="badges"><b>Mes badges</b><span>${Object.keys(p.badges).length} sur ${BADGES.length}</span></button>
@@ -485,7 +491,7 @@
                 st = stateOf(n);
               const miss = missingPrereq(n).map((c) => A.notion(c).short);
               const ring = st === 'progress' ? `<span class="ring" style="--p:${Math.min(100, (s.tier - 1) * 33 + (s.lesson ? 20 : 0))}%"></span>` : '';
-              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
+              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.lv || n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
             })
             .join('')}${up.map((u) => `<div class="cell soon"><span class="tag">Bientôt</span><b>${esc(u)}</b></div>`).join('')}</div></section>`;
         })
@@ -513,7 +519,7 @@
       nRev = sizeOf(code, 'review', 5);
     app.innerHTML = `${topbar(n.short, 'map')}<main class="notion">
       <section class="nhead" style="--dc:var(${dom.color})">
-        <div><span class="tag">${n.level} · ${sub.name} · ${dom.name}</span><h1 class="big">${esc(n.title)}</h1>
+        <div><span class="tag">${n.lv || n.level} · ${sub.name} · ${dom.name}</span><h1 class="big">${esc(n.title)}</h1>
         <p>${stars(s.stars)} <span class="tier">Palier : ${TIER[s.tier]}</span>${s.next && s.stars ? ` · révision le ${A.frDate(s.next)}` : ''}</p></div>
         <div class="evo"><b>Mes tests</b>${chart}</div>
       </section>
@@ -647,6 +653,12 @@
           ? `<textarea class="tin dict" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Écris la phrase ici"></textarea>`
           : `<input class="tin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ta réponse">`;
       input = `${q.form === 'dictee' ? `<div class="dbtns"><button class="btn" type="button" data-play="1">Écouter la phrase</button><button class="btn ghost" type="button" data-play="2">Lentement, morceau par morceau</button></div><p class="small">Commence par une majuscule et termine par un point. Relis-toi trois fois avant de valider.</p>` : ''}${field}${q.lang === 'en' ? '' : accents}`;
+    } else if (q.form === 'pick' && q.scene) {
+      input = `<div class="zscene">${q.scene}</div>`;
+    } else if (q.form === 'pick' && q.cards) {
+      input = `<div class="toks cards">${q.toks.map((w, i) => `<button class="tok" data-t="${i}">${A.pic(q.pics[i], 64)}<span>${esc(w)}</span></button>`).join('')}</div>`;
+    } else if (q.form === 'pick' && q.steps) {
+      input = `<div class="toks steps">${q.toks.map((w, i) => `<button class="tok" data-t="${i}"><i></i><span>${esc(w)}</span></button>`).join('')}</div>`;
     } else if (q.form === 'pick') {
       input = `<div class="toks">${q.toks.map((w, i) => (q.clickable[i] ? `<button class="tok" data-t="${i}">${esc(w)}</button>` : `<span class="tokp">${esc(w)}</span>`)).join('')}</div>`;
     } else if (q.form === 'gaps') {
@@ -679,6 +691,7 @@
         });
       if (q.form === 'qcm') el.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', Number(b.dataset.c) === resp));
       if (q.form === 'pick') el.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', resp.includes(Number(b.dataset.t))));
+      if (q.order) el.querySelectorAll('[data-t]').forEach((b) => (b.querySelector('i').textContent = resp.includes(Number(b.dataset.t)) ? resp.indexOf(Number(b.dataset.t)) + 1 : ''));
       if (q.form === 'gaps')
         el.querySelectorAll('[data-gc]').forEach((b) => {
           const [gi, j] = b.dataset.gc.split(':').map(Number);
@@ -816,7 +829,7 @@
           if (locked) return;
           const i = Number(b.dataset.t);
           if (q.single) resp = resp.includes(i) ? [] : [i];
-          else resp = resp.includes(i) ? resp.filter((x) => x !== i) : [...resp, i].sort((a, c) => a - c);
+          else resp = resp.includes(i) ? resp.filter((x) => x !== i) : q.order ? [...resp, i] : [...resp, i].sort((a, c) => a - c);
           draw();
         })
       );
@@ -1027,7 +1040,7 @@
   };
   // La séance du jour alterne les matières : maths, puis français, puis anglais, puis maths…
   function seanceSubject(adv) {
-    const subs = ACTIVE().map((s) => s.id);
+    const subs = SCHOOL().map((s) => s.id);
     const last = P().seanceSubj;
     const i = subs.indexOf(last);
     return i < 0 ? subs[0] : subs[(i + 1) % subs.length];
@@ -1037,7 +1050,7 @@
     const sub = A.subject(sid);
     const r = buildSeanceFor(sub.notions);
     if (r) return { ...r, subj: sid };
-    for (const s of ACTIVE()) {
+    for (const s of SCHOOL()) {
       const r2 = buildSeanceFor(s.notions);
       if (r2) return { ...r2, subj: s.id };
     }
@@ -1079,7 +1092,7 @@
     const isTest = Q.mode === 'test';
     app.innerHTML = `${topbar(MODE_LABEL[Q.mode], 'quizQuit')}<main class="quiz">
       <div class="qprog">${isTest && Q.i > 0 ? '<button class="qprev" data-act="quizPrev" aria-label="Revenir à la question précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Question précédente</span></button>' : ''}<div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
-      <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.level}</span> ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
+      <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.lv || n.level}</span> ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
       <div id="qz"></div>
     </main>`;
     // en test, on peut revenir en arrière : la question déjà tirée est reprise telle quelle
@@ -1120,10 +1133,11 @@
       // le multiplicateur compte pour les notions pas encore maîtrisées à 3 étoiles et pour les révisions
       const boostable = reviewing || NS(q.code).stars < 3;
       let got = 0;
-      if (r.ok) got += trainCoin();
+      const sp = isSpec(q.code);
+      if (r.ok && !sp) got += trainCoin();
       if (q.defi && r.firstOk) {
         p.defiOk++;
-        got += addCoins(2, 'défi');
+        if (!sp) got += addCoins(2, 'défi');
       }
       Q.coins += got;
       if (boostable) Q.boostBase += got;
@@ -1192,7 +1206,7 @@
     if (ok) {
       s.step = Math.min(s.step + 1, REVIEW_DAYS.length - 1);
       s.next = addDays(today(), REVIEW_DAYS[s.step]);
-      const b = boosted(Math.round(10 * P().set.coinScale), 'révision ' + code);
+      const b = isSpec(code) ? { n: addCoins(1, 'révision ' + code), line: '' } : boosted(Math.round(10 * P().set.coinScale), 'révision ' + code);
       coins = b.n;
       lastReviewLine = b.line;
     } else {
@@ -1257,7 +1271,9 @@
           }
           c = Math.round(c * p.set.coinScale);
           // multiplicateur : pas pour un test d'une notion déjà à 3 étoiles
-          const m = before >= 3 ? 1 : multOf();
+          const spec = isSpec(Q.code);
+          if (spec) (c = 3), parts.splice(0, parts.length, 'Dans une spécialité, on gagne surtout des étoiles : elles ouvrent un commerce.');
+          const m = before >= 3 || spec ? 1 : multOf();
           if (m > 1) {
             const cm = Math.round(c * m);
             parts.push('Multiplicateur : ' + multLine(c, m, cm));

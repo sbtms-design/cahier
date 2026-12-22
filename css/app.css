@@ -423,3 +423,20 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 @media(max-width:760px){.games .gzoo .gimg,.games .gpx{height:120px}.games .game b{font-size:18px}}
 .games .gpx .pxwrap{width:100%!important;height:100%;display:flex;align-items:center;justify-content:center}
 .games .gpx .pxcv{width:auto!important;height:auto!important;max-width:100%;max-height:100%;image-rendering:auto}
+
+/* spécialités : images à toucher, étapes à ordonner, scènes « montre-moi » */
+.spech small{display:block;font:700 15px Nunito,system-ui;opacity:.75;margin-top:2px}
+.dipl{display:block;height:10px;border-radius:6px;background:rgba(255,255,255,.35);overflow:hidden}.dipl i{display:block;height:100%;background:#ffd23f;border-radius:6px}
+.toks.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;width:100%;font-size:16px}
+.toks.cards .tok{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;min-height:112px;line-height:1.15;background:#fffdf7;color:#2b2420}
+.toks.cards .tok.on{background:#d9f2ec}.toks.cards .tok svg{width:60px;height:60px}
+.toks.steps{flex-direction:column;align-items:stretch;width:100%;font-size:19px}
+.toks.steps .tok{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px}
+.toks.steps .tok i{flex:none;width:36px;height:36px;border-radius:50%;border:2px dashed currentColor;display:grid;place-items:center;font-style:normal;opacity:.5}
+.toks.steps .tok.on i{background:var(--teal);color:#fff;border-style:solid;opacity:1}
+.toks.steps .tok.good{border-color:transparent}
+.stepx{text-align:left;font-size:18px;font-weight:700;margin:6px 0;padding-left:26px}
+.zscene{width:100%;max-width:640px;margin:0 auto}.zscene svg{width:100%;height:auto;display:block;border-radius:16px}
+.zscene [data-t]{cursor:pointer}.zscene [data-t].on>*{stroke:#1f8f86;stroke-width:5}.zscene [data-t].good>*{stroke:#2f9a5f;stroke-width:6}
+.zscene:not(.ex) [data-t]:active{opacity:.8}
+@media (max-width:600px){.subjects{grid-template-columns:1fr 1fr;gap:10px}.subj{padding:12px;min-height:84px}.subj b{font-size:20px;line-height:1.15}.subj span{font-size:14px}}

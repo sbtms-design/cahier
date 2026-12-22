@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-22-murs';
+const CACHE = 'appli-2026-12-22-specialites';
 const FILES = [
  "./",
  "css/app.css",
@@ -43,6 +43,7 @@ const FILES = [
  "js/matieres.js",
  "js/musique.js",
  "js/sciences.js",
+ "js/specialites.js",
  "js/zoo.js",
  "manifest.webmanifest"
 ];
