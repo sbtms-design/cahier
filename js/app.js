@@ -1208,6 +1208,7 @@
 
   function finishSession() {
     const p = P();
+    p.nSess = (p.nSess || 0) + 1;
     const res = Q.res;
     const out = { mode: Q.mode, code: Q.code, lines: [], coins: Q.coins, badges: [], msg: '', title: '', res };
     const n = A.notion(Q.code);
@@ -1429,10 +1430,23 @@
   const RM = () => A.house.room(P().house);
   /* L'hôtel 3D est un autre jeu : il a sa propre maison (pièces, objets, tenue). Seules les pièces d'or sont communes.
      Au premier passage, il part d'une copie de l'hôtel actuel ; l'hôtel en pixels retrouve ses pièces de 8 × 8. */
+  // terrain vague : une maison neuve, avec le même personnage (rien d'autre ne change)
+  const newLot = (from) => {
+    const n = A.house.newHouse();
+    if (from) for (const k of ['perso', 'hats', 'style', 'arrows', 'tips']) if (from[k] !== undefined) n[k] = JSON.parse(JSON.stringify(from[k]));
+    n.lot0 = { step: 0, junk: [] };
+    return n;
+  };
   const H3P = () => {
     const p = P();
     if (!p.house3d) {
       const h = HP();
+      // un nouveau joueur commence sur un terrain vague
+      if (h.rooms.length < 2 && !h.rooms.some((r) => r.placed.length) && !Object.keys(h.stock || {}).length) {
+        p.house3d = newLot(null);
+        save();
+        return A.house.norm(p.house3d);
+      }
       p.house3d = JSON.parse(JSON.stringify(h));
       for (const r of h.rooms) {
         const g = r.g;
@@ -1866,6 +1880,16 @@
             roomCat: (t) => (A.hotel.ROOMCAT && A.hotel.ROOMCAT[t]) || 'tout',
             // étoiles gagnées : certains objets de l'hôtel 3D s'ouvrent avec elles (rien n'est retiré)
             stars: () => starTotal(),
+            // séances et exercices terminés (pour les quêtes)
+            sess: () => P().nSess || 0,
+            // deux maisons possibles : celle d'avant et celle du terrain vague ; aucune n'est jamais effacée
+            other: () => !!P().house3dB,
+            swap: () => {
+              const p = P(), cur = H3P();
+              p.house3d = p.house3dB || newLot(cur);
+              p.house3dB = cur;
+              save();
+            },
             // date d'anniversaire entrée par le parent (fête dans la maison)
             birthday: () => P().birth || '',
           },
