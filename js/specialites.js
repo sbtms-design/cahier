@@ -321,3 +321,72 @@
   A.specStars = (p, id) => (A.subject(id) ? A.subject(id).notions.reduce((n, x) => n + st(p, x.code), 0) : 0);
   A.BADGES_EXTRA = (A.BADGES_EXTRA || []).concat([{ id: 'diplome-cuisine', name: 'Diplômé en cuisine', desc: '10 étoiles en Cuisine', test: (p) => A.specStars(p, 'cuisine') >= 10 }]);
 })(typeof window !== 'undefined' ? window : globalThis);
+/* ===================== Les commerces de la ville ===================== */
+(function (g) {
+  const A = g.A;
+  const { K } = A.SP;
+  A.SP.add({
+    baguette: `<path d="M8 50C4 44 42 6 50 10s-34 46-42 40z" fill="#d79a4e" ${K}/><path d="M18 40l5 4M26 31l5 4M34 23l5 4" fill="none" stroke="#fbe3b8" stroke-width="3.5" stroke-linecap="round"/>`,
+    croissant: `<path d="M8 40C6 20 20 10 30 10s24 10 22 30c-2 6-8 4-9 0-1-8-5-14-13-14s-12 6-13 14c-1 4-7 6-9 0z" fill="#e2a04e" ${K}/><path d="M22 12l3 15M38 12l-3 15M11 24l9 8M49 24l-9 8" fill="none" ${K}/>`,
+    gateau: `<path d="M10 30h40v20H10z" fill="#f7c6d0" ${K}/><path d="M10 30c0-8 40-8 40 0 0 6-6 8-8 3-2 5-8 5-10 0-2 5-8 5-10 0-3 5-12 3-12-3z" fill="#fff" ${K}/><path d="M30 24V14" ${K}/><circle cx="30" cy="11" r="3" fill="#ffd23f" ${K}/>`,
+    tarte: `<path d="M8 30h44l-6 18H14z" fill="#d79a4e" ${K}/><path d="M6 30c4-14 44-14 48 0z" fill="#e5434d" ${K}/><path d="M18 26h.1M30 22h.1M42 26h.1" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+    brioche: `<path d="M14 34h32l-5 18H19z" fill="#c98a52" ${K}/><path d="M10 34c0-12 9-14 12-14 2-10 14-10 16 0 5 0 12 4 12 14z" fill="#e8a94e" ${K}/>`,
+  });
+  // cols : couleurs du store ; goods : ce que demandent les clients ; starter : offert à l'ouverture
+  A.SHOPS = [
+    { id: 'boulangerie', spec: 'cuisine', name: 'La boulangerie', job: 'boulanger', sign: 'pain', cols: ['#e0675a', '#fff6e6'], wall: '#f2d3b0', roof: '#b5533c', starter: ['caisseenr', 'fourpain'], goods: [['baguette', 'une baguette'], ['croissant', 'un croissant'], ['gateau', 'un gâteau'], ['tarte', 'une tarte aux fraises'], ['brioche', 'une brioche']] },
+    { id: 'garage', spec: 'mecanique', name: 'Le garage', job: 'mécanicien', sign: 'cle', cols: ['#5a8fd6', '#fff6e6'], wall: '#cfdbe6', roof: '#5c6670', starter: ['caisseenr', 'etabli'], goods: [['pneu', 'un pneu neuf'], ['bidonhuile', 'un bidon d’huile'], ['batterie', 'une batterie'], ['ampoule', 'une ampoule de phare'], ['essuieglace', 'des essuie-glaces']] },
+    { id: 'quincaillerie', spec: 'bricolage', name: 'La quincaillerie', job: 'quincaillier', sign: 'vis', cols: ['#f2bb33', '#fff6e6'], wall: '#e6dcc2', roof: '#7a5a3a', starter: ['caisseenr', 'rayonvis'], goods: [['marteau', 'un marteau'], ['vis', 'des vis'], ['pinceau', 'un pinceau'], ['tournevis', 'un tournevis'], ['metre', 'un mètre ruban']] },
+    { id: 'banque', spec: 'finance', name: 'La banque', job: 'banquier', sign: 'euro', cols: ['#4f9a63', '#fff6e6'], wall: '#e9e4d8', roof: '#4f5d55', starter: ['caisseenr', 'guichet'], goods: [['billet', 'un billet de 10 €'], ['pieces', 'de la monnaie'], ['carte', 'une carte bancaire'], ['livret', 'un livret d’épargne'], ['coffre', 'une place au coffre']] },
+  ];
+  A.SHOPPRICE = [3000, 6000, 10000, 15000];
+  A.DIPLOMA = 10;
+  A.shopDef = (id) => A.SHOPS.find((s) => s.id === id);
+  A.shopNext = (p) => A.SHOPPRICE[Math.min(A.SHOPPRICE.length - 1, Object.keys(p.shops3d || {}).length)];
+  // la beauté d'un commerce, de 1 à 5 cœurs : son mobilier, la variété, la déco ; dix fois le même objet ne compte qu'une fois
+  const STEP = [0, 45, 90, 150, 220];
+  A.shopScore = (h) => {
+    const seen = new Set();
+    let n = 0;
+    for (const r of h.rooms) {
+      if (r.yard) continue;
+      for (const o of r.placed) {
+        const it = A.item(o.id);
+        if (!it || seen.has(it.id)) continue;
+        seen.add(it.id);
+        n += (it.pro ? 12 : 5) + Math.min(10, it.price / 50);
+      }
+    }
+    const b = h.rooms[0], t = A.roomType(b.type);
+    if (b.wall && b.wall !== t.wall) n += 6;
+    if (b.floor && b.floor !== t.floor) n += 6;
+    return Math.round(n);
+  };
+  A.shopHearts = (h) => {
+    const n = A.shopScore(h);
+    return STEP.reduce((k, t, i) => (n >= t ? i + 1 : k), 1);
+  };
+  A.shopNextAt = (h) => ({ n: A.shopScore(h), at: STEP[A.shopHearts(h)] || null, from: STEP[A.shopHearts(h) - 1] });
+  A.shopClients = (k) => [3, 4, 5, 6, 8][k - 1];
+  // chaque exercice scolaire réussi amène un groupe de clients ; ils attendent sans limite de temps
+  A.shopArrive = (p, base) => {
+    if (!(base > 0)) return 0;
+    let k = 0;
+    for (const s of Object.values(p.shops3d || {})) {
+      s.wait = s.wait || [];
+      if (s.wait.length >= 6) s.wait[s.wait.length - 1].base += base;
+      else s.wait.push({ base });
+      k++;
+    }
+    return k;
+  };
+  A.newShop = (id) => {
+    const d = A.shopDef(id), t = A.roomType('boutique'), h = A.house.newHouse();
+    h.rooms = [{ type: 'boutique', placed: [], wall: t.wall, floor: t.floor, g: { lvl: 0, x: 0, z: 0, w: 14, d: 12 } }];
+    for (const [k, v] of [['walls', t.wall], ['floors', t.floor]]) if (!h[k].includes(v)) h[k].push(v);
+    h.stock = {};
+    h.sky = 'jour';
+    for (const i of d.starter) h.stock[i] = 1;
+    return { house: h, wait: [], served: 0, earned: 0 };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1354,6 +1354,8 @@
         out.lines.unshift('Entraînement : ' + multLine(Q.boostBase, m, tot));
       }
     }
+    // chaque exercice scolaire réussi amène des clients dans les commerces du joueur
+    if (!isSpec(Q.code) && (Q.mode === 'test' ? out.pass : res.length && res.filter((x) => x.ok || x.firstOk).length >= res.length * 0.6)) out.clients = A.shopArrive(p, out.coins);
     // dictées : exercices ciblés selon les erreurs commises
     const tally = {};
     for (const r of res) if (r.q.form === 'dictee' && r.err && r.err.all) for (const e of r.err.all) if (e.notion && e.notion !== r.q.code) tally[e.notion] = (tally[e.notion] || 0) + 1;
@@ -1412,6 +1414,7 @@
         ${r.offerTest ? '<p class="note">Tu réussis tout au palier Expert : tu peux passer le test !</p>' : ''}
         ${multUpHTML}
       </section>
+      ${r.clients ? `<section class="panel tgt"><h2>Des clients arrivent !</h2><p>${r.clients > 1 ? 'Tes commerces ont' : 'Ton commerce a'} de la visite. Va les servir quand tu veux, ils t’attendent.</p><div class="rbtns"><button class="btn" data-act="shop3d">Aller les servir</button></div></section>` : ''}
       ${tgt}
       ${corr}
       <div class="rbtns">${btns}</div>
@@ -1863,19 +1866,75 @@
       document.head.appendChild(sc);
     }));
   ACT.h3d = () => go(scrH3D);
-  function scrH3D() {
-    app.innerHTML = `<div class="h3host" id="h3host"><div class="zload0">Ouverture de l’hôtel…</div></div>`;
-    loadH3D()
-      .then(() => {
-        const el = $('#h3host');
-        if (!el) return;
-        el.innerHTML = '';
-        g.Hotel3D.open(el, {
+  ACT.shop3d = () => {
+    const l = Object.entries(P().shops3d || {}), k = l.find(([, s]) => (s.wait || []).length);
+    go(scrH3D, k ? 'shop:' + k[0] : 'town:home');
+  };
+  ACT.town3d = () => go(scrH3D, 'town:home');
+  // où l'on va : la maison, la ville, un commerce ou la maison d'un frère (en visite)
+  function h3Opts(place) {
+    const o = h3Base();
+    const [k, id] = String(place || 'home').split(':');
+    o.place = place || 'home';
+    if (k === 'town') {
+      if (!P().flags['vu-town']) (P().flags['vu-town'] = today()), save();
+      return Object.assign(o, { town: true, lookAt: String(place).split(':').pop() });
+    }
+    if (k === 'shop') {
+      const s = P().shops3d[id];
+      return Object.assign(o, { pro: id, place: id, title: A.shopDef(id).name, shop: () => s, house: () => A.house.norm(s.house), thumb: null });
+    }
+    if (k === 'visit') {
+      const q = S.profiles[id], copy = A.house.norm(JSON.parse(JSON.stringify(q.house3d)));
+      copy.perso = H3P().perso;
+      return Object.assign(o, { visit: id, place: id, title: 'Chez ' + q.name, house: () => copy, save: () => {}, thumb: null });
+    }
+    return o;
+  }
+  const h3Base = () => ({
           house: () => H3P(),
+          home: () => H3P(),
           save,
           coins: () => P().coins,
           speak: (t) => P().set.autoRead && A.speak(t),
           api: {
+            // ---------- la ville ----------
+            place: (k) => h3Opts(k),
+            shops: () => P().shops3d || {},
+            shop: (id) => (P().shops3d || {})[id],
+            shopPrice: () => A.shopNext(P()),
+            spec: (id) => A.specStars(P(), id),
+            seen: (k) => (P().flags['vu-' + k] ? 1 : 0),
+            learn: (id) => (go(scrHome), go(scrMap, id)),
+            buyShop: (id) => {
+              const p = P(), n = A.shopNext(p);
+              if ((p.shops3d || {})[id] || A.specStars(p, A.shopDef(id).spec) < A.DIPLOMA || p.coins < n) return false;
+              p.coins -= n;
+              p.ledger.push({ d: today(), n: -n, why: 'commerce : ' + A.shopDef(id).name });
+              p.shops3d = p.shops3d || {};
+              p.shops3d[id] = A.newShop(id);
+              save();
+              return true;
+            },
+            // les autres joueurs de la tablette qui ont une maison en 3D
+            brothers: () => Object.values(S.profiles).filter((q) => q.id !== P().id && q.house3d && !q.house3d.lot0).slice(0, 4).map((q) => ({ id: q.id, name: q.name, house: q.house3d })),
+            mayor: () => {
+              const p = P(), l = Object.values(p.shops3d || {});
+              return [
+                { t: 'Ouvrir 3 commerces', n: l.length, m: 3 },
+                { t: 'Un commerce à 5 cœurs', n: Math.max(0, ...l.map((x) => A.shopHearts(x.house))), m: 5 },
+                { t: 'Servir 100 clients', n: l.reduce((n, x) => n + (x.served || 0), 0), m: 100 },
+                { t: 'Gagner 60 étoiles à l’école', n: starTotal(), m: 60 },
+              ];
+            },
+            mayorDone: () => !!P().flags.entrepreneur,
+            mayorTake: () => {
+              const p = P();
+              if (p.flags.entrepreneur) return;
+              p.flags.entrepreneur = today();
+              H3P().stock.statueville = 1;
+              save();
+            },
             buy(price, why) {
               const p = P();
               if (p.coins < price) return false;
@@ -1918,6 +1977,15 @@
           },
           exit: () => go(scrHome),
         });
+  function scrH3D(place) {
+    app.innerHTML = `<div class="h3host" id="h3host"><div class="zload0">Ouverture…</div></div>`;
+    loadH3D()
+      .then(() => {
+        const el = $('#h3host');
+        if (!el) return;
+        el.innerHTML = '';
+        if (place && H3P().lot0) place = 'home';
+        g.Hotel3D.open(el, h3Opts(place));
       })
       .catch(() => {
         app.innerHTML = `${topbar('Ma maison 3D')}<main class="setup"><h1 class="big">La maison en 3D n’a pas pu se charger</h1><p>Vérifie la connexion internet, puis réessaie.</p><button class="btn" data-act="h3d">Réessayer</button></main>`;
