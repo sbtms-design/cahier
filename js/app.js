@@ -464,6 +464,7 @@
       <h2 class="spech">Spécialités<small>10 étoiles : ton diplôme, pour ouvrir un commerce dans ta ville</small></h2>
       <div class="subjects specs">${SPECS().map((s) => { const n = A.specStars(p, s.id); return `<button class="subj on" data-act="map" data-arg="${s.id}" style="background:${s.tint.bg};box-shadow:0 5px 0 ${s.tint.sh}"><b>${s.name}</b><span class="dipl"><i style="width:${Math.min(100, n * 10)}%"></i></span><span>${n >= 10 ? `Diplômé · ${n} étoiles` : `${n} étoile${n > 1 ? 's' : ''} sur 10`}</span></button>`; }).join('')}</div>
       <div class="tiles">
+        <button class="tile" data-act="duel"><b>Défi à deux</b><span>Cinq questions chacun, sur cette tablette</span></button>
         <button class="tile" data-act="dash"><b>Mes progrès</b><span>Niveau, courbe, records</span></button>
         <button class="tile" data-act="badges"><b>Mes badges</b><span>${Object.keys(p.badges).length} sur ${BADGES.length}</span></button>
         <button class="tile" data-act="parent"><b>Parents</b><span>Réglages et suivi</span></button>
@@ -622,7 +623,7 @@
   /* ===================== Widget de question ===================== */
   // Monte une question dans un conteneur. o.feedback : correction immédiate ; o.onDone(result)
   function mountQuestion(el, q, o) {
-    const p = P();
+    const p = o.p || P();
     let resp = q.form === 'multi' ? q.fields.map(() => '') : q.form === 'coins' || q.form === 'pick' ? [] : q.form === 'gaps' ? q.answer.map(() => null) : q.form === 'dictee' ? q.slots.map(() => null) : q.form === 'clockset' ? q.start : q.form === 'qcm' ? null : '';
     let focus = 0;
     let tries = 0;
@@ -1918,6 +1919,23 @@
             },
             // les autres joueurs de la tablette qui ont une maison en 3D
             brothers: () => Object.values(S.profiles).filter((q) => q.id !== P().id && q.house3d && !q.house3d.lot0).slice(0, 4).map((q) => ({ id: q.id, name: q.name, house: q.house3d })),
+            duel: (id) => ACT.duel(id),
+            // un cadeau : l'objet est payé ici, et attend dans le courrier de l'autre joueur
+            gift: (to, id, msg) => {
+              const p = P(), q = S.profiles[to], it = A.item(id);
+              if (!q || !q.house3d || !it || !(it.price > 0) || p.coins < it.price) return false;
+              p.coins -= it.price;
+              p.ledger.push({ d: today(), n: -it.price, why: `cadeau pour ${q.name} : ${it.name}` });
+              p.flags['vu-gift'] = p.flags['vu-gift'] || today();
+              const v = (q.house3d.village = q.house3d.village || { day: '', mail: [], visit: null, friends: {}, shop: null });
+              (v.mail = v.mail || []).unshift({ d: today(), read: false, icon: 'gift', from: p.name, t: msg, k: 'gift', id, by: p.id });
+              save();
+              return true;
+            },
+            giftOpened: (m) => {
+              const q = S.profiles[m.by], v = q && q.house3d && q.house3d.village;
+              if (v && v.mail) v.mail.unshift({ d: today(), read: false, icon: 'gift', from: P().name, t: 'J’ai ouvert ton cadeau. Merci !' });
+            },
             mayor: () => {
               const p = P(), l = Object.values(p.shops3d || {});
               return [
@@ -1977,6 +1995,116 @@
           },
           exit: () => go(scrHome),
         });
+  /* ===================== Défi à deux, sur la même tablette ===================== */
+  // Cinq questions chacun, chacun à son niveau, une à tour de rôle. Personne ne perd jamais rien.
+  let D = null;
+  const DUELN = 5;
+  const DSUJ = [['mix', 'Un peu de tout'], ['maths', 'Maths'], ['francais', 'Français'], ['culture', 'Culture et sciences'], ['spec', 'Spécialités']];
+  const GUEST = (cls) => ({ id: null, name: 'Mon invité', avatar: 'renard', cls, notions: {}, set: P().set });
+  ACT.duel = (id) => {
+    D = { a: P(), b: (id && S.profiles[id]) || null, suj: 'mix', step: 'set' };
+    go(scrDuel);
+  };
+  // une notion à la portée du joueur : déjà réussie de préférence, sinon de sa classe ou d'avant
+  const duelCode = (p) => {
+    const subs = D.suj === 'spec' ? SPECS() : SCHOOL().filter((s) => (D.suj === 'mix' ? s.id !== 'anglais' : D.suj === 'culture' ? !['maths', 'francais', 'anglais'].includes(s.id) : s.id === D.suj));
+    const stars = (n) => ((p.notions || {})[n.code] || {}).stars || 0, k = A.levelIndex(p.cls);
+    const sub = A.pick(subs), won = sub.notions.filter((n) => stars(n) > 0);
+    if (won.length && A.chance(0.6)) return A.pick(won).code;
+    const l = sub.notions.filter((n) => sub.spec || A.levelIndex(n.level) <= Math.max(0, k - (won.length ? 0 : 1)));
+    return A.pick(l.length ? l : sub.notions).code;
+  };
+  const duelQ = (p) => {
+    let q = null;
+    for (let i = 0; i < 40; i++) {
+      q = A.makeQuestion(duelCode(p), 1, { seen: D.seen });
+      if (['qcm', 'num', 'pick', 'multi'].includes(q.form) && !q.listen) break;
+      q = null;
+    }
+    q = q || A.makeQuestion('CU2', 1, { seen: D.seen });
+    D.seen.add(q.fp);
+    return q;
+  };
+  const duelScore = () => `<div class="dscore">${[D.a, D.b].map((p, i) => `<div class="${D.step === 'end' ? '' : D.turn === i ? 'on' : ''}">${avatarSVG(p.avatar, 44)}<b>${esc(p.name)}</b><span>${Array.from({ length: DUELN }, (_, k) => `<i class="${D.res[i][k] === undefined ? '' : D.res[i][k] ? 'ok' : 'ko'}"></i>`).join('')}</span></div>`).join('')}</div>`;
+  function scrDuel() {
+    if (!D) return scrHome();
+    const top = topbar('Défi à deux');
+    if (D.step === 'set') {
+      const others = Object.values(S.profiles).filter((q) => q.id !== P().id);
+      app.innerHTML = `${top}<main class="setup duel"><h2>Contre qui ?</h2>
+        <div class="whos">${others.map((q) => `<button class="whoc ${D.b === q ? 'on' : ''}" data-act="duelWho" data-arg="${esc(q.id)}">${avatarSVG(q.avatar, 64)}<b>${esc(q.name)}</b></button>`).join('')}</div>
+        <p>Quelqu’un qui n’a pas de joueur ici ? Choisis sa classe :</p>
+        <div class="dopt">${A.LEVELS.map((l) => `<button class="${D.b && !D.b.id && D.b.cls === l ? 'on' : ''}" data-act="duelGuest" data-arg="${l}">${l}</button>`).join('')}</div>
+        <h2>Sur quoi ?</h2><div class="dopt">${DSUJ.map(([k, t]) => `<button class="${D.suj === k ? 'on' : ''}" data-act="duelSuj" data-arg="${k}">${t}</button>`).join('')}</div>
+        <p>Cinq questions chacun, chacun à son niveau. Vous vous passez la tablette. Personne ne perd de pièces.</p>
+        <button class="btn big" data-act="duelGo" ${D.b ? '' : 'disabled'}>${D.b ? 'Commencer' : 'Choisis d’abord avec qui tu joues'}</button></main>`;
+      return;
+    }
+    const p = D.turn ? D.b : D.a;
+    if (D.step === 'pass') {
+      app.innerHTML = `${top}<main class="setup duel">${duelScore()}<div class="dpass">${avatarSVG(p.avatar, 110)}<h1 class="big">À toi, ${esc(p.name)} !</h1><p>Question ${D.i + 1} sur ${DUELN}</p><button class="btn big" data-act="duelPlay">Je suis prêt</button></div></main>`;
+      return;
+    }
+    if (D.step === 'play') {
+      app.innerHTML = `${top}<main class="quiz duel">${duelScore()}<div id="dq"></div></main>`;
+      const q = D.q || (D.q = duelQ(p)), el = $('#dq');
+      mountQuestion(el, q, {
+        test: true,
+        onDone: (r) => {
+          D.res[D.turn][D.i] = r.ok;
+          A.beep(r.ok ? 'ok' : 'ko');
+          const c = el.querySelector('.qcard');
+          c.classList.add(r.ok ? 'good' : 'bad');
+          el.querySelector('.fb').innerHTML = r.ok ? '<p class="okmsg">Exact ! Un point.</p>' : `<div class="corr"><p><b>La bonne réponse : ${esc(A.answerText(q))}</b></p><p>${esc(q.solution)}</p></div>`;
+          if (q.form === 'pick') el.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('good', q.answer.includes(Number(b.dataset.t))));
+          el.querySelector('.qact').innerHTML = '<button class="btn" data-act="duelNext">Continuer</button>';
+          app.querySelector('.dscore').outerHTML = duelScore();
+        },
+      });
+      return;
+    }
+    const [x, y] = D.res.map((r) => r.filter(Boolean).length), w = x === y ? null : x > y ? D.a : D.b;
+    app.innerHTML = `${top}<main class="setup duel">${duelScore()}<div class="dpass">${w ? avatarSVG(w.avatar, 110) : ''}<h1 class="big">${w ? `${esc(w.name)} gagne !` : 'Égalité !'}</h1><p class="dnum">${x} à ${y}</p><p>${Math.abs(x - y) <= 1 ? 'C’était très serré. Belle partie à tous les deux !' : 'Belle partie à tous les deux !'}</p>${D.gain ? `<p>${D.gain}</p>` : ''}<button class="btn big" data-act="duelAgain">La revanche</button><button class="btn ghost" data-act="h3d">Ma maison 3D</button><button class="btn ghost" data-act="home">Accueil</button></div></main>`;
+  }
+  ACT.duelWho = (id) => ((D.b = S.profiles[id]), scrDuel());
+  ACT.duelGuest = (l) => ((D.b = GUEST(l)), scrDuel());
+  ACT.duelSuj = (k) => ((D.suj = k), scrDuel());
+  const duelStart = (first) => {
+    Object.assign(D, { step: 'pass', first, turn: first, i: 0, n: 0, q: null, res: [[], []], seen: new Set([...(D.a.seen || []).slice(-800), ...(D.b.seen || []).slice(-800)]), gain: '' });
+    scrDuel();
+  };
+  // celui qui propose le défi laisse l'autre commencer ; à la revanche, on échange
+  ACT.duelGo = () => D && D.b && duelStart(1);
+  ACT.duelAgain = () => (D ? duelStart(1 - D.first) : go(scrHome));
+  ACT.duelPlay = () => D && ((D.step = 'play'), scrDuel());
+  ACT.duelNext = () => {
+    if (!D) return go(scrHome);
+    D.q = null;
+    D.n++;
+    D.i = Math.floor(D.n / 2);
+    D.turn = D.n % 2 ? 1 - D.first : D.first;
+    D.step = 'pass';
+    if (D.n >= DUELN * 2) {
+      D.step = 'end';
+      // une petite récompense pour les deux, une fois par jour : 2 pièces par bonne réponse
+      const l = [];
+      [D.a, D.b].forEach((p, k) => {
+        if (!p.id) return;
+        p.flags['vu-duel'] = p.flags['vu-duel'] || today();
+        p.nDuel = (p.nDuel || 0) + 1;
+        const n = 2 * D.res[k].filter(Boolean).length;
+        if (n && p.flags.duelJour !== today()) {
+          p.flags.duelJour = today();
+          p.coins += n;
+          p.ledger.push({ d: today(), n, why: 'défi à deux' });
+          l.push(`${esc(p.name)} : +${n} ${coinIcon}`);
+        }
+      });
+      D.gain = l.join(' · ');
+      save();
+    }
+    scrDuel();
+  };
   function scrH3D(place) {
     app.innerHTML = `<div class="h3host" id="h3host"><div class="zload0">Ouverture…</div></div>`;
     loadH3D()

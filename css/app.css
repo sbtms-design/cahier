@@ -440,3 +440,10 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 .zscene [data-t]{cursor:pointer}.zscene [data-t].on>*{stroke:#1f8f86;stroke-width:5}.zscene [data-t].good>*{stroke:#2f9a5f;stroke-width:6}
 .zscene:not(.ex) [data-t]:active{opacity:.8}
 @media (max-width:600px){.subjects{grid-template-columns:1fr 1fr;gap:10px}.subj{padding:12px;min-height:84px}.subj b{font-size:20px;line-height:1.15}.subj span{font-size:14px}}
+
+/* défi à deux */
+.duel{max-width:760px;margin:0 auto}.duel h2{margin:18px 0 8px}.dopt{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.dopt button{border:3px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;font-weight:800;min-height:52px;padding:0 18px}.dopt .on,.duel .whoc.on{border-color:#1f8f86;background:color-mix(in srgb,#1f8f86 14%,var(--card))}
+.dscore{display:flex;gap:10px;margin:0 0 14px;width:100%}.dscore>div{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;text-align:left;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:8px 10px}.dscore>.on{border-color:#1f8f86}
+.dscore svg{grid-row:span 2}.dscore b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dscore span{display:flex;gap:4px}.dscore i{width:15px;height:15px;border-radius:50%;background:var(--line)}.dscore .ok{background:#2f9a5f}.dscore .ko{background:#d9a08f}
+.dpass{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:16px 0}.dpass p{margin:0}.dnum{font-size:34px;font-weight:900}
