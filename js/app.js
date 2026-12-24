@@ -528,7 +528,7 @@
       </section>
       ${locked ? `<div class="note">Cette notion s’ouvrira quand tu auras réussi : <b>${missingPrereq(n).map((c) => esc(A.notion(c).title)).join(', ')}</b>.</div>` : ''}
       <div class="trio">
-        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : ilOn() ? `2 à 3 minutes, +${3 * ilG()} pièces` : '2 à 3 minutes, +5 pièces'}</span></button>
+        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : ilOn() ? `2 à 3 minutes, +${ilLec()} pièces` : '2 à 3 minutes, +5 pièces'}</span></button>
         <button class="act a2" data-act="train" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
         <button class="act a3" data-act="test" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Test</b><span>${nTest} questions, gagne des étoiles</span></button>
       </div>
@@ -612,7 +612,7 @@
     if (!s.lesson) {
       const b = boosted(5, 'leçon ' + L.code);
       msg = `Leçon terminée : +${b.n} pièces` + (b.line ? ` (${b.line})` : '');
-      if (ilOn()) msg = `Leçon terminée : +${ilPay(3 * ilG(), 'Leçon')} pièces pour ta maison`;
+      if (ilOn()) msg = `Leçon terminée : +${ilPay(ilLec(), 'Leçon')} pièces pour ta maison`;
     }
     s.lesson = today();
     const got = checkBadges();
@@ -2129,6 +2129,7 @@
   const ilOn = () => !!(IL && IL.school);
   // Barème de l'île : tout se compte en « bonnes réponses ». Une bonne réponse vaut le même prix partout.
   const ilG = () => (ilOn() ? IL.game.gain() : 0);
+  const ilLec = () => Math.ceil(ilG() / 2); // une leçon lue rapporte peu : ce sont les réponses qui comptent
   function ilPay(n, why, right = 0) {
     if (!ilOn() || !n) return 0;
     IL.game.earn(n, right);
@@ -2144,7 +2145,7 @@
     s.ileS = Math.max(s.stars, s.ileS || 0);
     if (n > 0) ilPay(5 * ilG() * n, n > 1 ? `${n} nouvelles étoiles` : 'Nouvelle étoile');
   }
-  const ilBar = () => `<div class="ilbar">${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${3 * ilG()}</b> nouvelle leçon</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span></div>`;
+  const ilBar = () => `<div class="ilbar">${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span></div>`;
   const ilClose = () => {
     IL.el.remove();
     IL = null;
