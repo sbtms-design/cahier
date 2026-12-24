@@ -417,6 +417,10 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 .games .g3d{grid-column:1/-1}
 .games .gimg{display:block;border-radius:14px;background:#bfe6ff center/cover no-repeat;box-shadow:inset 0 0 0 2px #ffffff40}
 .games .g3d .gimg{aspect-ratio:560/360;max-height:300px;width:100%}
+.games .gile{grid-column:1/-1}
+.games .gile .gimg{background-image:url(ile.jpg);background-position:50% 40%;height:170px;width:100%}
+.ilehost{position:fixed;inset:0;z-index:60;background:#8fd0f5;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.ilehost iframe{position:relative;display:block;width:100%;height:100%;border:0}
 .games .gzoo .gimg,.games .gpx{height:150px}
 .games .gpx{display:flex;align-items:center;justify-content:center;background:#1f1a33;border-radius:14px;overflow:hidden}
 .games .gpx .pxov{display:none}

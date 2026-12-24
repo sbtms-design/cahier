@@ -1,7 +1,8 @@
-const CACHE = 'appli-2026-12-22-retours';
+const CACHE = 'appli-2026-12-24-ile';
 const FILES = [
  "./",
  "css/app.css",
+ "css/ile.jpg",
  "css/jeux.css",
  "favicon.png",
  "fonts/4739a03e5d47.woff2",
@@ -35,6 +36,14 @@ const FILES = [
  "js/hotel.js",
  "js/hotel3d.js",
  "js/house.js",
+ "js/ile/grandstander.woff2",
+ "js/ile/index.html",
+ "js/ile/jeu.js",
+ "js/ile/kalam-400.woff2",
+ "js/ile/kalam-700.woff2",
+ "js/ile/nunito.woff2",
+ "js/ile/polices.css",
+ "js/ile/style.css",
  "js/maths-fm.js",
  "js/maths-gpa.js",
  "js/maths-nc.js",

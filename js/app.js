@@ -455,6 +455,7 @@
         </div>
         <div class="games">
           <button class="game g3d" data-act="h3d"><span class="gimg"${(() => { const u = h3Thumb(); return u ? ` style="background-image:url(${u})"` : ''; })()}></span><b>Ma maison 3D</b></button>
+          <button class="game gile" data-act="ile"><span class="gimg"></span><b>L’Île du Phare</b></button>
           <button class="game heroHouse" data-act="hotel"><span class="gpx"><div id="hallmini"></div></span><b>L’hôtel</b></button>
           <button class="game gzoo" data-act="zoo"><span class="gimg"></span><b>Le zoo</b></button>
         </div>
@@ -2105,6 +2106,25 @@
     }
     scrDuel();
   };
+  /* ===================== L'Île du Phare : le jeu vit dans un cadre (js/ile/), sa sauvegarde dans le profil du joueur ===================== */
+  ACT.ile = () => go(scrIle);
+  function scrIle() {
+    const p = P();
+    g.IleHost = {
+      name: p.name,
+      age: A.levelIndex(p.cls) < 2 ? '6-7' : p.cls,
+      test: p.preset === 'test',
+      load: () => (p.ile ? JSON.parse(JSON.stringify(p.ile)) : null),
+      save: (d) => {
+        p.ile = d;
+        save();
+      },
+      exit: () => go(scrHome),
+    };
+    app.innerHTML = `<div class="ilehost" id="ilehost"><div class="zload0">L’île arrive…</div><iframe src="js/ile/index.html" title="L’Île du Phare" allow="autoplay; fullscreen"></iframe></div>`;
+    const f = $('#ilehost iframe');
+    f.onload = () => f.contentWindow && f.contentWindow.focus();
+  }
   function scrH3D(place) {
     app.innerHTML = `<div class="h3host" id="h3host"><div class="zload0">Ouverture…</div></div>`;
     loadH3D()
@@ -2584,5 +2604,5 @@
   });
   for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
   ACT.who();
-  g.__app = { S, go, scrHome, scrHotel, scrZoo, scrH3D, ACT, get H() { return H; }, get Q() { return Q; } };
+  g.__app = { S, go, scrHome, scrHotel, scrZoo, scrH3D, scrIle, ACT, get H() { return H; }, get Q() { return Q; } };
 })(window);
