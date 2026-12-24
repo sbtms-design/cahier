@@ -2184,6 +2184,15 @@
       ready: (game) => IL && (IL.game = game),
       subjects: () =>
         SCHOOL().map((s) => ({ id: s.id, name: s.name, stars: s.notions.reduce((t, n) => t + Math.max(0, NS(n.code).stars || 0), 0), due: s.notions.filter((n) => stateOf(n) === 'review').length })),
+      // pour les questions surprises : leçons à réviser, leçons déjà faites (les moins maîtrisées d'abord), leçons ouvertes pas encore vues
+      lessons: () => {
+        const ns = SCHOOL().flatMap((s) => s.notions),
+          is = (n, st) => stateOf(n) === st,
+          codes = (l) => l.map((n) => n.code);
+        const due = ns.filter((n) => is(n, 'review')).sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1));
+        const vus = ns.filter((n) => NS(n.code).lesson && !is(n, 'review') && !is(n, 'locked'));
+        return { due: codes(due), vus: codes(vus.filter((n) => NS(n.code).stars < 3)), forts: codes(vus.filter((n) => NS(n.code).stars >= 3)), neufs: codes(ns.filter((n) => is(n, 'new') && A.levelIndex(n.level) <= A.levelIndex(p.cls))) };
+      },
       school: (id) => {
         IL.school = true;
         IL.got = [];
