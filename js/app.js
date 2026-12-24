@@ -285,6 +285,7 @@
   const ACT = {};
   const go = (fn, ...args) => {
     A.hush();
+    if (IL && ileGo(fn)) return;
     if (fn !== scrZoo && g.ZooGame && $('#zoohost')) g.ZooGame.close();
     if (fn !== scrH3D && g.Hotel3D && $('#h3host')) g.Hotel3D.close();
     screen = { fn, args };
@@ -316,12 +317,12 @@
       <button class="back" data-act="${back}" aria-label="Retour"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h1>${esc(title)}</h1>
       <span class="who">${avatarSVG(p.avatar, 36)}<b>${esc(p.name)}</b></span>
-      <span class="coins" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span>
-    </header>`;
+      ${ilOn() ? `<span class="coins ilec" id="coins" title="Pièces de l’île">${coinIcon}<b>${IL.game.coins()}</b><small>île</small></span>` : `<span class="coins" id="coins">${coinIcon}<b>${p.coins}</b>${multBadge()}</span>`}
+    </header>${ilOn() && (back === 'home' || back === 'map') && title !== 'Résultat' ? ilBar() : ''}`;
   };
   const refreshCoins = () => {
     const c = $('#coins b');
-    if (c) c.textContent = P().coins;
+    if (c) c.textContent = ilOn() ? IL.game.coins() : P().coins;
   };
 
   /* ===================== Installation : choix du profil ===================== */
@@ -527,7 +528,7 @@
       </section>
       ${locked ? `<div class="note">Cette notion s’ouvrira quand tu auras réussi : <b>${missingPrereq(n).map((c) => esc(A.notion(c).title)).join(', ')}</b>.</div>` : ''}
       <div class="trio">
-        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : '2 à 3 minutes, +5 pièces'}</span></button>
+        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : ilOn() ? `2 à 3 minutes, +${3 * ilG()} pièces` : '2 à 3 minutes, +5 pièces'}</span></button>
         <button class="act a2" data-act="train" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
         <button class="act a3" data-act="test" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Test</b><span>${nTest} questions, gagne des étoiles</span></button>
       </div>
@@ -611,6 +612,7 @@
     if (!s.lesson) {
       const b = boosted(5, 'leçon ' + L.code);
       msg = `Leçon terminée : +${b.n} pièces` + (b.line ? ` (${b.line})` : '');
+      if (ilOn()) msg = `Leçon terminée : +${ilPay(3 * ilG(), 'Leçon')} pièces pour ta maison`;
     }
     s.lesson = today();
     const got = checkBadges();
@@ -1143,6 +1145,7 @@
       }
       Q.coins += got;
       if (boostable) Q.boostBase += got;
+      if (r.ok) ilPay(r.firstOk ? ilG() : Math.ceil(ilG() / 2), 'Bonnes réponses', 1);
       if (!reviewing) {
         const s = NS(q.code);
         if (r.firstOk) {
@@ -1198,6 +1201,7 @@
       P().starLog.push({ d: today(), n: newStars - s.stars, c: code });
       s.stars = newStars;
       multLvl();
+      ilStars(s);
     }
   }
   let lastReviewLine = '';
@@ -1230,6 +1234,8 @@
     const n = A.notion(Q.code);
     const s = NS(Q.code);
     if (Q.mode === 'test') {
+      const nOk = res.filter((r) => r.ok).length;
+      if (nOk) ilPay(nOk * ilG(), 'Bonnes réponses', nOk);
       for (const r of res) countAnswer(r.q, r);
       const val = res.reduce((s2, r) => s2 + (r.ok ? 1 : r.part || 0), 0);
       const score = Math.round((val / res.length) * 100);
@@ -1287,6 +1293,7 @@
         out.lines = parts;
         if (failsBefore >= 3) p.flags.tenace = true;
         if (score === 100) p.flags.perfect = true;
+        ilWas = before;
         applyStars(Q.code, st);
         s.best = Math.max(s.best, score);
         s.passes++;
@@ -1327,6 +1334,7 @@
       const ok = val >= res.length * 0.75;
       attemptLog('review', Q.code, Math.round((okN / res.length) * 100), res.length);
       out.coins += reviewResult(Q.code, ok);
+      if (ok) ilPay(5 * ilG(), 'Révision réussie');
       if (ok && lastReviewLine) out.lines.push('Révision : ' + lastReviewLine);
       out.title = ok ? 'Révision réussie !' : 'Révision à refaire';
       out.msg = ok ? `Prochaine révision le ${A.frDate(s.next)}.` : 'Une étoile s’est envolée, mais tu peux la regagner au prochain test. Rien n’est bloqué.';
@@ -1365,6 +1373,11 @@
       .sort((a, b) => b[1] - a[1])
       .map(([c, k]) => ({ c, k }))
       .filter((t) => A.notion(t.c));
+    if (res.length >= Math.min(5, Q.total) && res.length > 1 && res.every((r) => (Q.mode === 'test' ? r.ok : r.firstOk))) ilPay(2 * ilG(), 'Sans faute');
+    if (ilOn()) {
+      out.ile = IL.got;
+      IL.got = [];
+    }
     out.badges = checkBadges();
     save();
     R0 = out;
@@ -1377,6 +1390,7 @@
       p = P();
     const n = A.notion(r.code);
     const isTest = r.mode === 'test';
+    const ileN = (r.ile || []).reduce((t, x) => t + x[1], 0);
     if (r.pass || r.badges.length || (r.okN && r.okN === r.total)) {
       if (p.set.fx === 'anime') confetti();
       A.beep('win');
@@ -1403,25 +1417,26 @@
     const tgt = targets.length
       ? `<section class="panel tgt"><h2>Pour progresser en dictée</h2><p>Tes erreurs montrent ce qu’il faut travailler :</p><div class="rbtns">${targets.map((t) => `<button class="btn" data-act="${NS(t.c).lesson ? 'train' : 'lesson'}" data-arg="${t.c}">${esc(A.notion(t.c).short)} <small>(${t.k} erreur${t.k > 1 ? 's' : ''})</small></button>`).join('')}</div></section>`
       : '';
-    if (r.coins > 0 || isTest) btns += '<button class="btn ghost" data-act="house">Ma chambre</button>';
+    if (ilOn()) btns += '<button class="btn" data-act="home">Retour à l’île</button>';
+    else if (r.coins > 0 || isTest) btns += '<button class="btn ghost" data-act="house">Ma chambre</button>';
     btns += `<button class="btn ghost" data-act="notion" data-arg="${r.code}">Retour à la notion</button>`;
     app.innerHTML = `${topbar('Résultat')}<main class="result">
       <section class="rcard">
         <h1 class="big">${esc(r.title)}</h1>
         ${isTest ? `<p class="score">${r.score} %</p>${r.pass ? stars(r.stars) : ''}` : r.total ? `<p class="score">${r.okN} / ${r.total}</p><p>bonnes réponses du premier coup</p>` : ''}
         ${r.msg ? `<p>${esc(r.msg)}</p>` : ''}
-        <p class="earn">${coinIcon} <b>+${r.coins}</b> pièces</p>
-        ${r.lines.length ? `<ul class="lines">${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${r.ile ? `<p class="earn">${coinIcon} <span><b>+${ileN}</b> pièces pour ta maison</span></p>${r.ile.length ? `<ul class="lines">${r.ile.map(([w, n]) => `<li>${w} : +${n}</li>`).join('')}</ul>` : ''}${r.coins ? `<p class="small">Et +${r.coins} pièces dans ton appli.</p>` : ''}` : `<p class="earn">${coinIcon} <b>+${r.coins}</b> pièces</p>`}
+        ${r.lines.length && !r.ile ? `<ul class="lines">${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
         ${r.badges.map((b) => `<div class="newbadge"><span class="bdg">${badgeSVG(b.id, true)}</span><div><b>Nouveau badge : ${esc(b.name)}</b><p>${esc(b.desc)}${b.gift ? ` · cadeau pour ta chambre : ${esc(A.item(b.gift).name)}` : ''}</p></div></div>`).join('')}
         ${r.offerTest ? '<p class="note">Tu réussis tout au palier Expert : tu peux passer le test !</p>' : ''}
         ${multUpHTML}
       </section>
-      ${r.clients ? `<section class="panel tgt"><h2>Des clients arrivent !</h2><p>${r.clients > 1 ? 'Tes commerces ont' : 'Ton commerce a'} de la visite. Va les servir quand tu veux, ils t’attendent.</p><div class="rbtns"><button class="btn" data-act="shop3d">Aller les servir</button></div></section>` : ''}
+      ${r.clients && !r.ile ? `<section class="panel tgt"><h2>Des clients arrivent !</h2><p>${r.clients > 1 ? 'Tes commerces ont' : 'Ton commerce a'} de la visite. Va les servir quand tu veux, ils t’attendent.</p><div class="rbtns"><button class="btn" data-act="shop3d">Aller les servir</button></div></section>` : ''}
       ${tgt}
       ${corr}
       <div class="rbtns">${btns}</div>
     </main>`;
-    A.speak(r.title + (r.msg ? ' ' + r.msg : '') + (r.coins ? ` Tu gagnes ${r.coins} pièces.` : '') + (multUpHTML ? ' Nouveau multiplicateur !' : ''));
+    A.speak(r.title + (r.msg ? ' ' + r.msg : '') + (r.ile ? (ileN ? ` Tu gagnes ${ileN} pièces pour ta maison.` : '') : r.coins ? ` Tu gagnes ${r.coins} pièces.` : '') + (multUpHTML ? ' Nouveau multiplicateur !' : ''));
   }
 
   /* ===================== Badges ===================== */
@@ -2107,7 +2122,52 @@
     scrDuel();
   };
   /* ===================== L'Île du Phare : le jeu vit dans un cadre (js/ile/), sa sauvegarde dans le profil du joueur ===================== */
+  // Le cadre vit à côté de l'appli : on peut le mettre en pause pour faire une leçon, puis le retrouver tel quel.
   ACT.ile = () => go(scrIle);
+  let IL = null, // { el, game, school, got }
+    ilWas = 0;
+  const ilOn = () => !!(IL && IL.school);
+  // Barème de l'île : tout se compte en « bonnes réponses ». Une bonne réponse vaut le même prix partout.
+  const ilG = () => (ilOn() ? IL.game.gain() : 0);
+  function ilPay(n, why, right = 0) {
+    if (!ilOn() || !n) return 0;
+    IL.game.earn(n, right);
+    const l = IL.got.find((x) => x[0] === why);
+    if (l) l[1] += n;
+    else IL.got.push([why, n]);
+    return n;
+  }
+  // une étoile n'est payée qu'une fois, même si elle est perdue puis regagnée
+  function ilStars(s) {
+    if (!ilOn()) return;
+    const n = s.stars - Math.max(ilWas, s.ileS || 0);
+    s.ileS = Math.max(s.stars, s.ileS || 0);
+    if (n > 0) ilPay(5 * ilG() * n, n > 1 ? `${n} nouvelles étoiles` : 'Nouvelle étoile');
+  }
+  const ilBar = () => `<div class="ilbar">${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${3 * ilG()}</b> nouvelle leçon</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span></div>`;
+  const ilClose = () => {
+    IL.el.remove();
+    IL = null;
+    g.IleHost = null;
+    document.body.classList.remove('ilon');
+  };
+  // renvoie true si l'écran demandé est remplacé par le retour dans l'île
+  function ileGo(fn) {
+    if (IL.school && fn === scrHome) {
+      IL.school = false;
+      IL.got = [];
+      IL.el.classList.remove('off');
+      document.body.classList.add('ilon');
+      app.innerHTML = '';
+      screen = { fn: scrIle, args: [] };
+      save();
+      IL.el.querySelector('iframe').contentWindow.focus();
+      IL.game.back();
+      return true;
+    }
+    if (!(IL.school && [scrMap, scrNotion, scrLesson, scrQuiz, scrResult].includes(fn))) ilClose();
+    return false;
+  }
   function scrIle() {
     const p = P();
     g.IleHost = {
@@ -2120,9 +2180,26 @@
         save();
       },
       exit: () => go(scrHome),
+      ready: (game) => IL && (IL.game = game),
+      subjects: () =>
+        SCHOOL().map((s) => ({ id: s.id, name: s.name, stars: s.notions.reduce((t, n) => t + Math.max(0, NS(n.code).stars || 0), 0), due: s.notions.filter((n) => stateOf(n) === 'review').length })),
+      school: (id) => {
+        IL.school = true;
+        IL.got = [];
+        IL.el.classList.add('off');
+        document.body.classList.remove('ilon');
+        go(scrMap, id);
+      },
     };
-    app.innerHTML = `<div class="ilehost" id="ilehost"><div class="zload0">L’île arrive…</div><iframe src="js/ile/index.html" title="L’Île du Phare" allow="autoplay; fullscreen"></iframe></div>`;
-    const f = $('#ilehost iframe');
+    app.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'ilehost';
+    el.id = 'ilehost';
+    el.innerHTML = '<div class="zload0">L’île arrive…</div><iframe src="js/ile/index.html" title="L’Île du Phare" allow="autoplay; fullscreen"></iframe>';
+    IL = { el, game: null, school: false, got: [] };
+    document.body.appendChild(el);
+    document.body.classList.add('ilon');
+    const f = el.querySelector('iframe');
     f.onload = () => f.contentWindow && f.contentWindow.focus();
   }
   function scrH3D(place) {
@@ -2596,7 +2673,7 @@
     } else {
       lastTick = Date.now();
       // retour sur l'appli : on reprend la progression faite sur un autre appareil
-      if (P() && screen && [scrHome, scrMap, scrDash, scrBadges, scrHouse].includes(screen.fn) && (await pullCloud(S.current))) {
+      if (P() && !IL && screen && [scrHome, scrMap, scrDash, scrBadges, scrHouse].includes(screen.fn) && (await pullCloud(S.current))) {
         save();
         go(screen.fn, ...screen.args);
       }

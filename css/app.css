@@ -451,3 +451,8 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 .dscore{display:flex;gap:10px;margin:0 0 14px;width:100%}.dscore>div{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;text-align:left;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:8px 10px}.dscore>.on{border-color:#1f8f86}
 .dscore svg{grid-row:span 2}.dscore b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dscore span{display:flex;gap:4px}.dscore i{width:15px;height:15px;border-radius:50%;background:var(--line)}.dscore .ok{background:#2f9a5f}.dscore .ko{background:#d9a08f}
 .dpass{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:16px 0}.dpass p{margin:0}.dnum{font-size:34px;font-weight:900}
+.ilehost.off{visibility:hidden;pointer-events:none;z-index:-1}
+body.ilon{overflow:hidden}
+.coins.ilec small{font-size:14px;font-weight:800;background:#fff;color:#17323f;border-radius:99px;padding:1px 8px}
+.ilbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;background:#ffcf4a;color:#17323f;padding:8px 14px;font-size:17px}
+.ilbar span{white-space:nowrap}
