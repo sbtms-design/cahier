@@ -192,6 +192,6 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 .rchoix{display:flex;gap:8px;margin-bottom:8px}.rchoix button{border-radius:12px;padding:10px 13px 7px;font:800 18px/1 var(--t);background:#17323f12}.rchoix .on{background:#ffc93c;box-shadow:0 0 0 2.5px #17323f}
 @media(max-width:640px){.merr .fiche{grid-template-columns:1fr;justify-items:center}.fiche img{width:190px}.fiche>div,.fiche .mots{width:100%}.apps{width:calc(100vw - 16px)!important;gap:6px}.apps button{flex:1;flex-direction:column;gap:2px;padding:7px 4px 5px;justify-content:center}.apps b{font-size:15px;text-align:center}.tens{width:calc(100vw - 210px)!important;margin-right:auto}.merr[data-k=peche] .abar{left:12px;right:auto;transform:none}.merr .etages span{font-size:14px;padding:6px 8px 4px}}
 @media(max-height:460px){.fiche img{width:150px}.regle{max-width:430px}.merr .cart svg{--h:44vh}.apps button{min-height:46px;padding:4px 10px 4px 6px}.apps svg{width:28px;height:28px}}
-.merr .caisse .regle{width:min(620px,calc(100vw - 48px));height:auto;aspect-ratio:660/200}.merr .phr b{font-size:1.15em;display:inline}
+.merr .caisse .regle{width:100%;height:auto;aspect-ratio:660/200}.merr .phr b{font-size:1.15em;display:inline}
 @media(min-width:641px){.montg .sac.quatre{grid-template-columns:repeat(4,1fr);max-width:600px}}
 @media(max-width:640px){.merr .ski{top:max(12px,env(safe-area-inset-top))}.merr[data-k=chenal] .gd2{top:112px}.merr[data-k=peche] .gd2{top:auto;bottom:112px}.merr .etages span{left:0}.merr .etages span+span+span{top:72%}}
