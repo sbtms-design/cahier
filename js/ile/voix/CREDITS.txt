@@ -1,0 +1,5 @@
+Voix de synthèse (aucune personne réelle ne parle ici).
+Pierre et Inès : Piper, voix « upmc », corpus UPMC / MaryTTS, CC BY-SA 4.0. https://github.com/marytts/upmc-pierre-data
+Agathe : Piper, voix « siwis », corpus SIWIS, CC BY 4.0. https://datashare.ed.ac.uk/handle/10283/2353
+Maïa et l'anglais : Kokoro-82M, Apache 2.0.
+Autres personnages : Supertonic 3, Supertone Inc., modèle sous licence OpenRAIL-M.

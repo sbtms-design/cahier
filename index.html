@@ -55,5 +55,23 @@
 <script src="js/lien.js"></script>
 <script src="js/app.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('caches' in window && 'serviceWorker' in navigator) addEventListener('load', () => setTimeout(async () => {
+  try {
+    const d = new URL('js/ile/voix/', location.href).href, r = await fetch(d + 'liste.json');
+    if (!r.ok) return;
+    const l = (await r.json()).paquets.map((n) => d + n), c = await caches.open('voix'), la = new Set((await c.keys()).map((q) => q.url));
+    for (const u of la) if (!l.includes(u)) await c.delete(u);
+    for (const u of l) {
+      if (la.has(u)) continue;
+      while (document.hidden || !navigator.onLine || document.querySelector('iframe')) await new Promise((f) => setTimeout(f, 5000));
+      const p = await fetch(u);
+      if (p.ok) await c.put(u, p);
+      await new Promise((f) => setTimeout(f, 400));
+    }
+  } catch (e) {}
+}, 8000));
+</script>
 </body>
 </html>

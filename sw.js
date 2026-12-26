@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-27-ile-22';
+const CACHE = 'appli-2026-12-27-ile-23';
 const FILES = [
  "./",
  "css/app.css",
@@ -44,6 +44,8 @@ const FILES = [
  "js/ile/nunito.woff2",
  "js/ile/polices.css",
  "js/ile/style.css",
+ "js/ile/voix/CREDITS.txt",
+ "js/ile/voix/liste.json",
  "js/lien-lit.js",
  "js/lien-qr.js",
  "js/lien.js",
