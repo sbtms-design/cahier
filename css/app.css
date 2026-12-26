@@ -456,3 +456,8 @@ body.ilon{overflow:hidden}
 .coins.ilec small{font-size:14px;font-weight:800;background:#fff;color:#17323f;border-radius:99px;padding:1px 8px}
 .ilbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;background:#ffcf4a;color:#17323f;padding:8px 14px;font-size:17px}
 .ilbar span{white-space:nowrap}
+#quitq{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;background:rgba(20,30,45,.55)}
+.quitq{background:var(--card);color:var(--ink);border-radius:22px;padding:24px;max-width:440px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.quitq h2{margin:0 0 10px;font-size:24px}
+.quitq p{margin:0 0 20px;font-size:18px;line-height:1.4}
+.quitq div{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}

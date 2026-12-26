@@ -1091,6 +1091,7 @@
     return q;
   }
   function scrQuiz() {
+    armeRetour();
     const n = A.notion(Q.mode === 'seance' && Q.i < Q.reviewN ? Q.reviewCode : Q.code);
     const left = Q.total - Q.i;
     const isTest = Q.mode === 'test';
@@ -1185,10 +1186,50 @@
     Q.i--;
     scrQuiz();
   };
-  ACT.quizQuit = () => {
+  // quitter : on demande d'abord si des réponses ont déjà été données (un appui de trop faisait tout perdre)
+  const quizOn = () => !!Q && !!screen && screen.fn === scrQuiz && !!$('main.quiz');
+  const quizFin = () => {
     if (Q && Q.res.length && Q.mode !== 'test') finishSession();
     else go(Q && Q.code ? scrNotion : scrHome, Q && Q.code);
   };
+  const quizFerme = () => $('#quitq') && $('#quitq').remove();
+  ACT.quizQuit = () => {
+    if (!quizOn() || !Q.res.length) return quizFin();
+    if ($('#quitq')) return;
+    A.hush();
+    const el = document.createElement('div'), n = Q.res.length;
+    el.id = 'quitq';
+    el.innerHTML = `<div class="quitq" role="dialog" aria-modal="true" aria-labelledby="quitqt"><h2 id="quitqt">Veux-tu quitter le questionnaire ?</h2><p>${Q.mode === 'test' ? `Tu as déjà répondu à ${n} question${n > 1 ? 's' : ''}. Si tu quittes maintenant, ${n > 1 ? 'tes réponses seront perdues' : 'ta réponse sera perdue'}.` : 'Ce que tu as déjà gagné reste à toi, mais la série s’arrête ici.'}</p><div><button class="btn" data-act="quizReste">Non, je continue</button><button class="btn ghost" data-act="quizPart">Oui, quitter</button></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('button').focus();
+  };
+  ACT.quizReste = quizFerme;
+  ACT.quizPart = () => {
+    quizFerme();
+    quizFin();
+  };
+  // bouton retour d'Android : pendant un questionnaire ou dans l'île, il pose la question au lieu de fermer l'appli
+  let garde = false;
+  const armeRetour = () => {
+    if (garde) return;
+    garde = true;
+    try {
+      history.pushState({ garde: 1 }, '');
+    } catch (e) {
+      garde = false;
+    }
+  };
+  addEventListener('popstate', () => {
+    garde = false;
+    if (quizOn()) {
+      armeRetour();
+      if ($('#quitq')) quizFerme();
+      else ACT.quizQuit();
+    } else if (IL && !IL.school && IL.game && IL.game.retour) {
+      armeRetour();
+      IL.game.retour();
+    }
+  });
 
   function attemptLog(mode, code, score, n) {
     const p = P();
@@ -2207,6 +2248,7 @@
     el.id = 'ilehost';
     el.innerHTML = '<div class="zload0">L’île arrive…</div><iframe src="js/ile/index.html" title="L’Île du Phare" allow="autoplay; fullscreen"></iframe>';
     IL = { el, game: null, school: false, got: [] };
+    armeRetour();
     document.body.appendChild(el);
     document.body.classList.add('ilon');
     const f = el.querySelector('iframe');

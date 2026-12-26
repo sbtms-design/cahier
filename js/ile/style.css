@@ -197,3 +197,7 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 @media(max-width:640px){.merr .ski{top:max(12px,env(safe-area-inset-top))}.merr[data-k=chenal] .gd2{top:112px}.merr[data-k=peche] .gd2{top:auto;bottom:112px}.merr .etages span{left:0}.merr .etages span+span+span{top:72%}}
 
 .reg .mes{margin:8px 0 0;font-size:15px;opacity:.75}
+
+.court{width:58px;height:58px;border-radius:50%;background:#ffffffd9;display:grid;place-items:center;box-shadow:0 0 0 3px #17323f;color:var(--ink);touch-action:none}.court svg{width:34px;height:34px}.court.on{background:var(--or)}.roule .court{display:none}.jump,.act{touch-action:none}
+.apc .vue,.ard .vue{display:grid;place-items:center}.vue svg{width:120px;height:120px}.vue img{width:min(420px,100%);border-radius:16px;display:block;margin:auto;box-shadow:0 0 0 3px #17323f33}
+@media(max-height:460px){.vue svg{width:76px;height:76px}.vue img{max-height:120px;width:auto}}
