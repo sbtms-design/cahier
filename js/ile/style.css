@@ -201,3 +201,8 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 .court{width:58px;height:58px;border-radius:50%;background:#ffffffd9;display:grid;place-items:center;box-shadow:0 0 0 3px #17323f;color:var(--ink);touch-action:none}.court svg{width:34px;height:34px}.court.on{background:var(--or)}.roule .court{display:none}.jump,.act{touch-action:none}
 .apc .vue,.ard .vue{display:grid;place-items:center}.vue svg{width:120px;height:120px}.vue img{width:min(420px,100%);border-radius:16px;display:block;margin:auto;box-shadow:0 0 0 3px #17323f33}
 @media(max-height:460px){.vue svg{width:76px;height:76px}.vue img{max-height:120px;width:auto}}
+
+/* le voisin : courrier, mots et cadeaux */
+.lettres{display:grid;gap:10px;max-height:min(380px,58vh);overflow:auto;padding:4px}.lettres>div{display:flex;gap:14px;align-items:center;background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 0 0 3px #17323f26}.lettres>.neuf{box-shadow:0 0 0 3px var(--or)}.lettres p{margin:0;font:700 16px/1.3 var(--t);text-align:left}.lettres b{display:block;font:800 21px/1.2 var(--t)}.lettres img{width:72px;height:72px;object-fit:contain}
+.mat.deux{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.dons img{width:74px;height:60px;object-fit:contain;display:block;margin:0 auto}.dons small svg{width:18px;height:18px;vertical-align:-4px;margin-right:3px}.dons button:disabled{opacity:.45}
+.choix .sur+.mat{margin-top:14px}.dons small{display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink)}.dons small svg{flex:none;position:static}

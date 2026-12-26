@@ -2188,6 +2188,7 @@
   }
   const ilBar = () => `<div class="ilbar">${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span></div>`;
   const ilClose = () => {
+    if (IL.voisin) IL.voisin.ferme();
     IL.el.remove();
     IL = null;
     g.IleHost = null;
@@ -2242,12 +2243,14 @@
         go(scrMap, id);
       },
     };
+    const voisin = LN ? LN.ouvre(p, save) : null;
+    g.IleHost.voisin = voisin;
     app.innerHTML = '';
     const el = document.createElement('div');
     el.className = 'ilehost';
     el.id = 'ilehost';
     el.innerHTML = '<div class="zload0">L’île arrive…</div><iframe src="js/ile/index.html" title="L’Île du Phare" allow="autoplay; fullscreen"></iframe>';
-    IL = { el, game: null, school: false, got: [] };
+    IL = { el, game: null, school: false, got: [], voisin };
     armeRetour();
     document.body.appendChild(el);
     document.body.classList.add('ilon');
@@ -2551,7 +2554,7 @@
     if (gate.length === 4) {
       if (gate === S.code) {
         gate = '';
-        return go(scrParent);
+        return go(lienCode ? scrLien : scrParent);
       }
       gate = '';
       toast('Code incorrect');
@@ -2603,6 +2606,7 @@
         <label>Anniversaire (pour la fête dans la maison 3D)<input id="s-birth" type="date" value="${esc(p.birth || '')}"></label>
         <label>Code parent (4 chiffres)<input id="s-code" inputmode="numeric" maxlength="4" value="${esc(S.code)}"></label>
       </div><button class="btn" data-act="psave">Enregistrer les réglages</button></section>
+      ${lienPanneau(p)}
       <section class="panel"><h2>Sauvegarde</h2>
         <p>Les progrès sont gardés sur cette tablette.${db ? ` Sauvegarde dans votre compte : <b id="cloudst">${esc(cloudState)}</b>` : ' Pensez à télécharger de temps en temps un fichier de sauvegarde : il permet de tout retrouver si la tablette est réinitialisée ou changée.'}</p>
         <div class="rbtns">${db ? '<button class="btn" data-act="cloudnow">Sauvegarder maintenant</button>' : ''}<button class="btn" data-act="exportf">Télécharger la sauvegarde (tous les joueurs)</button><button class="btn ghost" data-act="importf">Restaurer depuis un fichier</button><button class="btn ghost" data-act="exportc">Copier la sauvegarde (texte)</button></div>
@@ -2616,6 +2620,16 @@
         <div id="confirm"></div>
       </section>
     </main>`;
+    // un code affiché puis oublié : l'autre tablette est-elle arrivée entre-temps ?
+    if (LN && ((p.liens || []).some((l) => l.fin) || (p.coupes || []).length)) {
+      const n = (p.liens || []).filter((l) => l.lui).length;
+      LN.menage(p)
+        .catch(() => {})
+        .then(() => {
+          save();
+          if (screen.fn === scrParent && (p.liens || []).filter((l) => l.lui).length > n) $('#lien').outerHTML = lienPanneau(p);
+        });
+    }
   }
   ACT.psave = () => {
     const p = P();
@@ -2636,6 +2650,157 @@
     toast('Réglages enregistrés');
     scrParent();
   };
+  /* ---------- jouer à deux : relier deux tablettes (voir lien.js) ---------- */
+  const LN = g.Lien && g.Lien.on ? g.Lien : null;
+  let lienCode = LN ? LN.codeDans(location.hash) : null, // arrivé en scannant le QR avec l'appareil photo
+    lienVeille = null,
+    lienStop = null;
+  const lienArret = () => {
+    clearInterval(lienVeille);
+    if (lienStop) lienStop();
+    lienStop = null;
+  };
+  const lienDit = (e) =>
+    toast({ code: 'Ce code n’est plus valable. Affichez-en un nouveau sur l’autre tablette.', soi: 'C’est le code de ce joueur. Scannez-le avec l’autre tablette.', reseau: 'Pas de connexion internet. Réessayez dans un instant.' }[e.message] || 'La liaison n’a pas marché. Réessayez.');
+  function lienPanneau(p) {
+    if (!LN) return '';
+    const l = (p.liens || []).filter((x) => x.lui || x.coupe);
+    return `<section class="panel" id="lien"><h2>Jouer à deux</h2>
+      ${l.length ? `<ul class="liens">${l.map((x) => `<li><span><b>${esc(x.lui || 'Ce joueur')}</b>${x.coupe ? 'Le lien a été coupé depuis l’autre tablette.' : `Relié. ${esc(p.name)} s’appelle « ${esc(x.n)} » pour lui.`}</span><button class="btn sm ghost danger" data-act="lcoupe" data-arg="${x.k}">${x.coupe ? 'Retirer' : 'Couper le lien'}</button></li>`).join('')}</ul>` : `<p>Reliez ${esc(p.name)} à un autre joueur, sur une autre tablette. Chacun verra la maison de l’autre sur l’île, pourra la visiter et y laisser un mot ou un cadeau.</p>`}
+      ${l.some((x) => !x.coupe) ? '' : '<button class="btn" data-act="lien">Relier un joueur</button>'}
+      <p class="small">Partagés en ligne : un pseudo, l’allure du personnage, la maison, les mots tout prêts et les cadeaux. Jamais le prénom, ni les résultats.</p></section>`;
+  }
+  const pseudoDe = (p) => p.pseudo || '';
+  const lienChamp = (p) => `<label class="fld">Pseudo de ${esc(p.name)}, visible par l’autre joueur<input id="lps" maxlength="14" value="${esc(pseudoDe(p))}" autocomplete="off" placeholder="Capitaine Zip"></label>`;
+  function lienPseudo() {
+    const p = P(),
+      v = $('#lps').value.trim();
+    const nu = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+    if (v.length < 2) toast('Choisissez d’abord un pseudo');
+    else if (nu(p.name).length > 1 && nu(v).includes(nu(p.name))) toast('Prenez un pseudo sans le prénom');
+    else return (p.pseudo = v);
+    $('#lps').focus();
+    return null;
+  }
+  function scrLien() {
+    lienArret();
+    const p = P();
+    app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp">
+      <section class="panel">${lienChamp(p)}</section>
+      ${lienCode ? `<section class="panel"><h2>Code reçu</h2><p>Le code de l’autre tablette est prêt.</p><button class="btn big" data-act="lcode" data-arg="${lienCode}">Relier ${esc(p.name)}</button></section>` : `<div class="grid2">
+        <section class="panel"><h2>Première tablette</h2><p>Elle affiche un QR code.</p><button class="btn" data-act="lqr">Afficher le QR code</button></section>
+        <section class="panel"><h2>Deuxième tablette</h2><p>Elle scanne le QR code de la première.</p><button class="btn" data-act="lscan">Scanner le QR code</button>
+        <label class="fld">Ou tapez le code affiché à côté du QR<input id="lcd" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="ABCD 2345"></label><button class="btn ghost sm" data-act="lcode">Valider le code</button></section></div>`}
+    </main>`;
+  }
+  ACT.lien = () => go(scrLien);
+  ACT.lretour = () => {
+    lienArret();
+    lienCode = null;
+    go(scrParent);
+  };
+  ACT.lcoupe = (k, b) => {
+    const p = P(),
+      l = p.liens.find((x) => x.k === k);
+    if (!l.coupe && !b.dataset.sur) {
+      b.dataset.sur = 1;
+      b.textContent = 'Oui, couper le lien';
+      return;
+    }
+    LN.couper(p, k)
+      .catch(() => toast('Le lien sera effacé en ligne au retour de la connexion'))
+      .then(save);
+    save();
+    scrParent();
+    toast(l.coupe ? 'Lien retiré' : 'Lien coupé');
+  };
+  const lienFait = (l) => {
+    lienArret();
+    lienCode = null;
+    save();
+    confetti();
+    app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp"><section class="panel lienok"><h2>C’est relié !</h2><p>${esc(P().name)} joue maintenant avec <b>${esc(l.lui)}</b>. La maison de ${esc(l.lui)} apparaîtra au bout du pont, à la prochaine ouverture de l’île.</p><button class="btn" data-act="lretour">Terminer</button></section></main>`;
+  };
+  ACT.lqr = async (_, b) => {
+    const n = lienPseudo();
+    if (!n) return;
+    b.disabled = true;
+    try {
+      const p = P(),
+        c = await LN.creer(p, n),
+        svg = await LN.qr(c.code),
+        l = p.liens.find((x) => x.k === c.k);
+      save();
+      if (screen.fn !== scrLien) return;
+      app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp"><section class="panel lienqr"><div class="qr">${svg}</div><div><h2>À scanner avec l’autre tablette</h2><ol><li>Sur l’autre tablette, ouvrez l’Espace parents du joueur.</li><li>Touchez « Relier un joueur », puis « Scanner le QR code ».</li></ol><p>Ou tapez ce code :</p><p class="lcode">${c.code.slice(0, 4)} ${c.code.slice(4)}</p><p class="small">Valable 10 minutes, une seule fois. Gardez cet écran ouvert.</p></div></section></main>`;
+      lienVeille = setInterval(async () => {
+        if (screen.fn !== scrLien || !$('.lienqr')) return lienArret();
+        if (await LN.arrive(l).catch(() => null)) if ($('.lienqr')) lienFait(l);
+      }, 2500);
+    } catch (e) {
+      lienDit(e);
+      b.disabled = false;
+    }
+  };
+  ACT.lcode = async (arg, b) => {
+    const n = lienPseudo();
+    if (!n) return;
+    b.disabled = true;
+    try {
+      const v = await LN.regarde(arg || $('#lcd').value);
+      await LN.rejoindre(P(), v, n);
+      lienFait(v);
+    } catch (e) {
+      if (e.message === 'code') lienCode = null;
+      lienDit(e);
+      if (arg && !lienCode) scrLien();
+      b.disabled = false;
+    }
+  };
+  ACT.lscan = async () => {
+    const n = lienPseudo();
+    if (!n) return;
+    save();
+    app.innerHTML = `${topbar('Scanner le QR code', 'lien')}<main class="lienp"><section class="panel lienqr"><video class="lcam" playsinline muted></video><div><h2>Visez le QR code</h2><p>Placez-le bien en face, à une vingtaine de centimètres.</p><button class="btn ghost" data-act="lien">Taper le code à la place</button></div></section></main>`;
+    try {
+      const stop = await LN.scanne($('.lcam'), (code) => {
+        lienCode = code;
+        scrLien();
+        ACT.lcode(code, $('[data-act=lcode]'));
+      });
+      if ($('.lcam')) lienStop = stop;
+      else stop();
+    } catch (e) {
+      toast('La caméra n’est pas disponible. Tapez le code affiché à côté du QR.');
+      scrLien();
+    }
+  };
+  // le QR a été lu par l'appareil photo de la tablette : à quel joueur est-il destiné ?
+  function scrLienQui() {
+    const l = Object.values(S.profiles);
+    app.innerHTML = `<main class="setup"><h1 class="big">Relier un joueur</h1>${l.length ? `<p class="lead">Quel joueur de cette tablette voulez-vous relier ?</p><div class="rbtns">${l.map((p) => `<button class="btn" data-act="lqui" data-arg="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="lead">Aucun joueur n’est enregistré ici. Ouvrez l’appli comme d’habitude sur cette tablette, puis passez par l’Espace parents pour scanner le QR code.</p>'}<p><button class="btn ghost sm" data-act="lnon">Annuler</button></p></main>`;
+  }
+  ACT.lqui = (id) => {
+    S.current = id;
+    go(scrGate);
+  };
+  ACT.lnon = () => {
+    lienCode = null;
+    ACT.who();
+  };
+  const lienArrivee = () => {
+    if (!lienCode) return false;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    screen = { fn: scrLienQui, args: [] };
+    scrLienQui();
+    return true;
+  };
+  addEventListener('hashchange', () => {
+    const c = LN && LN.codeDans(location.hash);
+    if (!c || IL) return;
+    lienCode = c;
+    lienArrivee();
+  });
   ACT.cloudnow = async () => {
     if (!db) return toast('Sauvegarde en ligne indisponible ici : utilisez « Copier la sauvegarde »');
     dirty = true;
@@ -2711,7 +2876,7 @@
   };
   ACT.reset2 = () => {
     const p = P();
-    S.profiles[p.id] = newProfile(p.id, p.preset, p.name, p.avatar);
+    S.profiles[p.id] = Object.assign(newProfile(p.id, p.preset, p.name, p.avatar), p.liens ? { liens: p.liens, coupes: p.coupes || [] } : {});
     save();
     toast('Profil remis à zéro');
     go(scrHome);
@@ -2732,6 +2897,6 @@
     }
   });
   for (const id in S.profiles) lastJson[id] = bodyOf(S.profiles[id]);
-  ACT.who();
+  if (!lienArrivee()) ACT.who();
   g.__app = { S, go, scrHome, scrHotel, scrZoo, scrH3D, scrIle, ACT, get H() { return H; }, get Q() { return Q; } };
 })(window);

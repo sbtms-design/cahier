@@ -461,3 +461,15 @@ body.ilon{overflow:hidden}
 .quitq h2{margin:0 0 10px;font-size:24px}
 .quitq p{margin:0 0 20px;font-size:18px;line-height:1.4}
 .quitq div{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+
+/* Jouer à deux */
+.liens{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:10px}
+.liens li{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.liens span{flex:1 1 240px}.liens b{display:block;font-size:19px}
+.lienp{max-width:860px;display:grid;gap:14px}
+.lienp .fld{margin:0 0 10px}.lienp .btn+.fld{margin-top:20px}
+.lienqr{display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:20px 28px;align-items:center}
+.qr svg,.lcam{display:block;width:100%;border-radius:14px}
+.lcam{aspect-ratio:1;object-fit:cover;background:#111}
+.lcode{font:800 34px/1.1 'Baloo 2',Nunito,sans-serif;letter-spacing:.08em;margin:.2em 0;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.lienqr{grid-template-columns:1fr}.lienqr .qr{max-width:320px;margin:0 auto;width:100%}}

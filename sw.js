@@ -1,4 +1,4 @@
-const CACHE = 'appli-2026-12-26-ile-21';
+const CACHE = 'appli-2026-12-27-ile-22';
 const FILES = [
  "./",
  "css/app.css",
@@ -44,6 +44,9 @@ const FILES = [
  "js/ile/nunito.woff2",
  "js/ile/polices.css",
  "js/ile/style.css",
+ "js/lien-lit.js",
+ "js/lien-qr.js",
+ "js/lien.js",
  "js/maths-fm.js",
  "js/maths-gpa.js",
  "js/maths-nc.js",
@@ -61,11 +64,19 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'voix').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // voix enregistrées : le nom du fichier change avec son contenu, donc le cache suffit
+  if (/\/voix\/[0-9a-f]+\.bin$/.test(req.url)) {
+    e.respondWith(caches.open('voix').then((c) => c.match(req).then((r) => r || fetch(req).then((res) => {
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   e.respondWith(
     fetch(req)
       .then((res) => {
