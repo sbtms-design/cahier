@@ -144,3 +144,14 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 .refu .jauge{box-shadow:none;width:100%;background:none}
 .refu[data-k=espece] .abar button{justify-content:center;text-align:center;justify-items:center}
 .refu .abar>button b{margin:auto}
+/* le concert */
+.clav{display:grid;grid-template-columns:repeat(8,1fr);gap:7px}.clav button{min-height:84px;border-radius:12px 12px 20px 20px;background:var(--c);box-shadow:inset 0 0 0 3px #17323f,0 4px 0 #17323f66;display:grid;place-items:end center;padding:0 0 10px;touch-action:manipulation}.clav b{font:800 18px/1 var(--t);background:#fffaf0;border-radius:9px;padding:6px 7px 3px;color:#17323f}.clav .ici{animation:ici .7s infinite alternate}.bat{animation:bat .3s}@keyframes ici{to{box-shadow:inset 0 0 0 3px #17323f,0 0 0 6px #ffc93c;transform:translateY(-5px)}}@keyframes bat{30%{transform:scale(.93)}}
+.noms{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px 0 10px}.noms b{font:800 20px/1 var(--t);background:#17323f12;border-radius:10px;padding:9px 10px 6px}.noms .ok{background:#d7f7df}.noms .la{background:#ffe08a}.noms .rond{width:30px;height:30px;padding:0;border-radius:50%;background:var(--c);box-shadow:0 0 0 2.5px #17323f;opacity:.45}.noms .rond.la{opacity:1;transform:scale(1.2)}.noms .rond.ok{opacity:.15}
+.portee{display:block;height:clamp(64px,13vh,96px);max-width:100%;margin:0 auto 6px}
+.temps{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;margin-bottom:9px}.temps i{background:#f1e9ff;border-radius:12px;display:grid;place-items:center;height:62px;box-shadow:inset 0 0 0 2px #17323f22}.temps svg{width:40px;height:40px;max-width:92%}.temps .la{background:#ffc93c;box-shadow:inset 0 0 0 3px #17323f}
+.boum{display:block;width:100%;min-height:74px;border-radius:18px;background:#e5535a;color:#fff;font:800 26px/1 var(--t);padding-top:5px;box-shadow:0 0 0 3px #17323f,0 5px 0 #17323f66;touch-action:manipulation}
+.grille{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.grille button{height:clamp(24px,4.6vh,34px);border-radius:8px;background:#17323f0f;padding:0;touch-action:manipulation}.grille .tete{background:#17323f2b}.grille .on{background:var(--c);box-shadow:inset 0 0 0 2.5px #17323f}
+.conc .mots button{background:#f1e9ff;box-shadow:inset 0 0 0 2.5px #6b4a8a}
+@media(max-width:640px){.clav{gap:4px}.clav button{min-height:96px}.clav b{font-size:15px;padding:6px 4px 3px}.temps i{height:48px}.temps{gap:4px}}
+@media(max-height:460px){.clav button{min-height:56px}.boum{min-height:54px}.temps i{height:44px}.grille button{height:20px}}
+.conc .caisse .portee{width:min(100%,calc(var(--w)*1.35px));height:auto;overflow:visible}
