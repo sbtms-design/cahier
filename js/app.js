@@ -128,8 +128,10 @@
     return n && n.sizes && n.sizes[k] !== undefined ? n.sizes[k] : def;
   };
   const inProto = (c) => !!A.notion(c);
-  const prereqOK = (n) => n.prereq.filter(inProto).every((c) => NS(c).stars >= 1);
-  const missingPrereq = (n) => n.prereq.filter(inProto).filter((c) => NS(c).stars < 1);
+  const manque = (n) => n.prereq.filter(inProto).filter((c) => NS(c).stars < 1);
+  // une notion d'une classe d'avant ne verrouille jamais : un CM2 voit tout de suite les notions de CM2
+  const missingPrereq = (n) => (isSpec(n.code) ? manque(n) : manque(n).filter((c) => { const l = A.levelIndex(A.notion(c).level); return l >= clsIdx() && l <= A.levelIndex(n.level); }));
+  const prereqOK = (n) => !missingPrereq(n).length;
   const stateOf = (n) => {
     const s = NS(n.code);
     // une notion déjà commencée n'est jamais reverrouillée, même si un nouveau prérequis apparaît
@@ -151,23 +153,36 @@
   /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
   // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
   const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
-  /* ===== Compteur par matière : toutes les étoiles comptent, et l'objectif est le même pour tous (3 étoiles par notion de CE2) ===== */
-  // coupes à 25, 50, 75 et 100 % de l'objectif ; une coupe gagnée le reste (profil.coupes, « CLASSE:matière »)
-  const COUPES = ['bronze', 'argent', 'or', 'diamant'];
+  /* ===== Le chemin des coupes : 15 étoiles sur les notions de sa classe = une coupe = une récompense dans l'île ===== */
+  // Les 12 premières coupes, à la portée de toutes les classes, donnent un objet ; les suivantes, ou un objet déjà gagné une autre année, des pièces de l'île.
+  const PAR_COUPE = 15,
+    OR_COUPE = 100;
+  const RECOMP = [['guirlande', 'Guirlande lumineuse'], ['but', 'But et ballon'], ['hamac', 'Hamac'], ['robot', 'Robot'], ['popcorn', 'Machine à pop-corn'], ['scooter', 'Scooter'], ['telescope', 'Télescope'], ['arcade', 'Borne d’arcade'], ['cabane', 'Cabane dans l’arbre'], ['dino', 'Dinosaure géant'], ['bulles', 'Bain à bulles'], ['lit', 'Lit king size']];
   const clsIdx = () => Math.max(A.levelIndex('CE2'), A.levelIndex(P().cls)); // les notions commencent au CE2
+  const deSaClasse = (n) => A.levelIndex(n.level) === clsIdx() && !isSpec(n.code);
+  const parClasse = (a, b) => rang(a) - rang(b); // sa classe, puis celles d'avant, puis celles d'après
+  const rang = (n) => { const d = A.levelIndex(n.level) - clsIdx(); return d === 0 ? 0 : d < 0 ? 1 : 2; };
   const etoiles = (n) => Math.max(0, (P().notions[n.code] || {}).stars || 0);
+  // s sur m : étoiles des notions de sa classe ; plus : étoiles des autres classes
   const compte = (sub) => {
-    const p = P(),
-      m = sub.notions.filter((n) => n.level === 'CE2').length * 3,
-      tout = sub.notions.reduce((t, n) => t + etoiles(n), 0),
-      seuils = [1, 2, 3, 4].map((k) => Math.ceil((m * k) / 4)),
-      vu = m ? seuils.filter((x) => tout >= x).length : 0;
-    p.coupes = p.coupes || {};
-    const eu = Math.max(0, ...A.LEVELS.map((l) => p.coupes[l + ':' + sub.id] || 0));
-    if (vu > eu) p.coupes[A.LEVELS[clsIdx()] + ':' + sub.id] = vu;
-    // s : étoiles jusqu'à l'objectif ; plus : celles gagnées au-delà
-    return { s: Math.min(tout, m), m, plus: Math.max(0, tout - m), seuils, niv: Math.max(vu, eu) };
+    const siennes = sub.notions.filter(deSaClasse),
+      som = (l) => l.reduce((t, n) => t + etoiles(n), 0),
+      s = som(siennes);
+    return { s, m: siennes.length * 3, plus: som(sub.notions) - s };
   };
+  // une coupe gagnée le reste, même si une révision ratée retire une étoile : profil.chemin garde le plus haut nombre de coupes de chaque classe
+  const chemin = () => {
+    const p = P(),
+      cls = A.LEVELS[clsIdx()],
+      T = SCHOOL().map(compte).reduce((t, x) => ({ e: t.e + x.s, m: t.m + x.m }), { e: 0, m: 0 }),
+      n = Math.max(Math.floor(T.e / PAR_COUPE), (p.chemin || {})[cls] || 0);
+    if (!p.chemin || p.chemin[cls] !== n) p.chemin = { ...p.chemin, [cls]: n };
+    // profil.coupes sert à lien.js (liens à couper) ; les versions ile-26 à ile-30 y avaient rangé les coupes par matière
+    if (p.coupes && !Array.isArray(p.coupes)) delete p.coupes;
+    return { cls, n, e: T.e, m: T.m, max: Math.floor(T.m / PAR_COUPE), l: RECOMP, or: OR_COUPE };
+  };
+  const COUPE = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M6 3h12v2h3.500v3c0 2.600-1.900 4.300-4.300 4.600A5.500 5.500 0 0 1 13.300 15v2.500H16V21H8v-3.500h2.700V15a5.500 5.500 0 0 1-3.900-2.400C4.400 12.300 2.500 10.600 2.500 8V5H6zm0 4H4.500v1c0 1.100.6 1.900 1.600 2.300zm12 0v3.300c1-.4 1.500-1.200 1.500-2.300V7z"/></svg>';
+  const icoCoupe = (n) => (deSaClasse(n) ? ` <span class="coupe ci" role="img" aria-label="compte pour tes coupes">${COUPE}</span>` : '');
   // une notion bloque : pas encore d'étoile, et deux tests ratés ou des essais depuis plus d'une semaine
   const bloque = (n) => {
     const s = P().notions[n.code];
@@ -348,15 +363,16 @@
   };
 
   /* ===================== Installation : choix du profil ===================== */
-  let setup = { preset: null, name: '', avatar: 'renard' };
+  let setup = { preset: null, name: '', avatar: 'renard', cls: null };
   function scrSetup() {
     app.innerHTML = `<main class="setup">
       <h1 class="big">Nouveau joueur</h1>
       <p class="lead">Choisissez le rythme qui lui convient. Chaque joueur a sa propre progression.</p>
       <div class="presets">${Object.entries(PRESETS)
-        .map(([k, v]) => `<button class="preset ${setup.preset === k ? 'on' : ''}" data-act="preset" data-arg="${k}"><b>${v.label}</b><span>${v.who}</span><em>Classe de départ : ${v.cls} (modifiable)</em></button>`)
+        .map(([k, v]) => `<button class="preset ${setup.preset === k ? 'on' : ''}" data-act="preset" data-arg="${k}"><b>${v.label}</b><span>${v.who}</span></button>`)
         .join('')}</div>
       ${setup.preset ? `<label class="fld">Prénom<input id="nm" maxlength="16" value="${esc(setup.name)}" autocomplete="off"></label>
+      <div class="fld" role="group" aria-label="Classe">Tu es en quelle classe ?<div class="clss">${A.LEVELS.map((l) => `<button class="${setup.cls === l ? 'on' : ''}" data-act="classe" data-arg="${l}" aria-pressed="${setup.cls === l}">${l}</button>`).join('')}</div><small>Un parent peut la changer dans l’espace parents.</small></div>
       <div class="avs">${AVATARS.map((a) => `<button class="avb ${setup.avatar === a ? 'on' : ''}" data-act="avatar" data-arg="${a}" aria-label="${a}">${avatarSVG(a, 56)}</button>`).join('')}</div>
       <button class="btn big" data-act="create">Commencer</button>` : ''}
       <p><button class="btn ghost sm" data-act="who">Retour à « Qui joue ? »</button></p>
@@ -373,11 +389,16 @@
     setup.avatar = a;
     scrSetup();
   };
+  ACT.classe = (l) => {
+    setup.cls = l;
+    scrSetup();
+  };
   ACT.create = () => {
+    if (!setup.cls) return toast('Choisis d’abord ta classe');
     const name = (setup.name || '').trim() || (setup.preset === 'cadet' ? 'Champion' : 'Explorateur');
     // identifiant unique : un nouveau joueur ne reprend jamais la progression d'un autre
     const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    S.profiles[id] = newProfile(id, setup.preset, name, setup.avatar);
+    S.profiles[id] = { ...newProfile(id, setup.preset, name, setup.avatar), cls: setup.cls };
     S.current = id;
     save();
     go(scrHome);
@@ -436,7 +457,7 @@
     if (screen && screen.fn === scrWho) scrWho();
   }
   ACT.newplayer = () => {
-    setup = { preset: null, name: '', avatar: 'renard' };
+    setup = { preset: null, name: '', avatar: 'renard', cls: null };
     go(scrSetup);
   };
   const newer = (cl, loc) => cl && (!loc || (cl.updated || 0) > (loc.updated || 0));
@@ -508,7 +529,7 @@
       <p class="lead">Touche une case pour voir sa leçon, t’entraîner ou passer le test.</p>
       <div class="regions">${doms
         .map((d) => {
-          const ns = sub.notions.filter((n) => n.domain === d.id);
+          const ns = sub.notions.filter((n) => n.domain === d.id).sort(sub.spec ? () => 0 : parClasse);
           const up = sub.upcoming[d.id] || [];
           return `<section class="region" style="--dc:var(${d.color})"><h2>${d.name}</h2><div class="cells">${ns
             .map((n) => {
@@ -516,7 +537,7 @@
                 st = stateOf(n);
               const miss = missingPrereq(n).map((c) => A.notion(c).short);
               const ring = st === 'progress' ? `<span class="ring" style="--p:${Math.min(100, (s.tier - 1) * 33 + (s.lesson ? 20 : 0))}%"></span>` : '';
-              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.lv || n.level}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
+              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.lv || n.level}${icoCoupe(n)}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
             })
             .join('')}${up.map((u) => `<div class="cell soon"><span class="tag">Bientôt</span><b>${esc(u)}</b></div>`).join('')}</div></section>`;
         })
@@ -545,7 +566,7 @@
     app.innerHTML = `${topbar(n.short, 'map')}<main class="notion">
       <section class="nhead" style="--dc:var(${dom.color})">
         <div><span class="tag">${n.lv || n.level} · ${sub.name} · ${dom.name}</span><h1 class="big">${esc(n.title)}</h1>
-        <p>${stars(s.stars)} <span class="tier">Palier : ${TIER[s.tier]}</span>${s.next && s.stars ? ` · révision le ${A.frDate(s.next)}` : ''}</p></div>
+        <p>${stars(s.stars)} <span class="tier">Palier : ${TIER[s.tier]}</span>${s.next && s.stars ? ` · révision le ${A.frDate(s.next)}` : ''}</p>${sub.spec ? '' : deSaClasse(n) ? `<p class="cpc">${icoCoupe(n)} Compte pour tes coupes</p>` : `<p class="small">Exercice de ${n.level} : tu gagnes des étoiles et des pièces.</p>`}</div>
         <div class="evo"><b>Mes tests</b>${chart}</div>
       </section>
       ${locked ? `<div class="note">Cette notion s’ouvrira quand tu auras réussi : <b>${missingPrereq(n).map((c) => esc(A.notion(c).title)).join(', ')}</b>.</div>` : ''}
@@ -1087,7 +1108,11 @@
     const prog = ns.filter((n) => stateOf(n) === 'progress');
     const fresh = ns.filter((n) => stateOf(n) === 'new');
     const mast = ns.filter((n) => ['mastered', 'review'].includes(stateOf(n)) && NS(n.code).stars < 3).sort((a, b) => NS(a.code).stars - NS(b.code).stars);
-    const focus = prog[0] || fresh[0] || mast[0] || due[0] || ns.filter((n) => stateOf(n) !== 'locked')[0];
+    // d'abord les notions de sa classe, puis celles d'après, puis celles d'avant ; une notion qui bloque renvoie à celle d'avant qui lui manque
+    const de = (l, r) => l.find((n) => rang(n) === r),
+      ici = prog.filter((n) => rang(n) === 0),
+      base = (n) => { const c = bloque(n) && manque(n).find((c) => stateOf(A.notion(c)) !== 'locked'); return c && A.notion(c); };
+    const focus = ici.map(base).find(Boolean) || ici[0] || de(fresh, 0) || de(mast, 0) || de(prog, 2) || de(fresh, 2) || prog[0] || fresh[0] || mast[0] || due[0] || ns.filter((n) => stateOf(n) !== 'locked')[0];
     if (!focus) return null;
     const review = due.find((n) => n.code !== focus.code);
     return { focus: focus.code, review: review ? review.code : null, needLesson: !NS(focus.code).lesson };
@@ -1119,7 +1144,7 @@
     const isTest = Q.mode === 'test';
     app.innerHTML = `${topbar(MODE_LABEL[Q.mode], 'quizQuit')}<main class="quiz">
       <div class="qprog">${isTest && Q.i > 0 ? '<button class="qprev" data-act="quizPrev" aria-label="Revenir à la question précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Question précédente</span></button>' : ''}<div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
-      <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.lv || n.level}</span> ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
+      <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.lv || n.level}</span>${icoCoupe(n)} ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
       <div id="qz"></div>
     </main>`;
     // en test, on peut revenir en arrière : la question déjà tirée est reprise telle quelle
@@ -1262,15 +1287,12 @@
     const s = NS(code);
     if (newStars > s.stars) {
       const sub = subjOf(code),
-        avant = sub.spec ? null : compte(sub);
+        avant = sub.spec ? 0 : chemin().n;
       P().starLog.push({ d: today(), n: newStars - s.stars, c: code });
       s.stars = newStars;
       multLvl();
       ilStars(s);
-      if (avant) {
-        const ap = compte(sub);
-        if (ap.niv > avant.niv) P().coupeUp = { m: sub.name, niv: ap.niv };
-      }
+      if (!sub.spec && chemin().n > avant) P().coupeUp = chemin().n;
     }
   }
   let lastReviewLine = '';
@@ -1453,7 +1475,6 @@
     go(scrResult);
   }
 
-  const COUPE = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M6 3h12v2h3.500v3c0 2.600-1.900 4.300-4.300 4.600A5.500 5.500 0 0 1 13.300 15v2.500H16V21H8v-3.500h2.700V15a5.500 5.500 0 0 1-3.900-2.400C4.400 12.300 2.500 10.600 2.500 8V5H6zm0 4H4.500v1c0 1.100.6 1.900 1.600 2.300zm12 0v3.300c1-.4 1.500-1.200 1.500-2.300V7z"/></svg>';
   let R0 = null;
   function scrResult() {
     const r = R0,
@@ -1478,9 +1499,13 @@
       if (p.set.fx === 'anime') setTimeout(confetti, 400);
       save();
     }
+    if (p.coupeUp && !(p.coupeUp > 0)) delete p.coupeUp; // ancien format, avant ile-31
     if (p.coupeUp) {
       const c = p.coupeUp;
-      multUpHTML += `<div class="multup"><span class="coupe c${c.niv}">${COUPE}</span><div><b>Coupe ${c.niv === 3 ? 'd’or' : c.niv === 2 ? 'd’argent' : 'de ' + COUPES[c.niv - 1]} en ${esc(c.m)} !</b><p>Retrouve tes coupes dans ton livre, sur L’Île du Phare.</p></div></div>`;
+      const rc = RECOMP[c - 1],
+        ile = p.ile || {},
+        eu = !rc || (rc[0] === 'scooter' ? ile.scoot : ((ile.brico || {}).fait || {})['cp_' + rc[0]]);
+      multUpHTML += `<div class="multup"><span class="coupe">${COUPE}</span><div><b>${c === 1 ? 'Ta première coupe' : `Coupe numéro ${c}`} !</b><p>${eu ? `${OR_COUPE} pièces` : `Une récompense : ${esc(rc[1].toLowerCase())}. Elle`} t’attend${eu ? 'ent' : ''} sur L’Île du Phare.</p></div></div>`;
       delete p.coupeUp;
       save();
     }
@@ -2268,17 +2293,19 @@
           codes = (l) => l.map((n) => n.code);
         const due = ns.filter((n) => is(n, 'review')).sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1));
         const vus = ns.filter((n) => NS(n.code).lesson && !is(n, 'review') && !is(n, 'locked'));
-        return { due: codes(due), vus: codes(vus.filter((n) => NS(n.code).stars < 3)), forts: codes(vus.filter((n) => NS(n.code).stars >= 3)), neufs: codes(ns.filter((n) => is(n, 'new') && A.levelIndex(n.level) <= A.levelIndex(p.cls))) };
+        return { due: codes(due), vus: codes(vus.filter((n) => NS(n.code).stars < 3)), forts: codes(vus.filter((n) => NS(n.code).stars >= 3)), neufs: codes(ns.filter((n) => is(n, 'new') && A.levelIndex(n.level) <= clsIdx()).sort(parClasse)) };
       },
-      // le livre, onglet « Ce que je sais » : compteur, coupes, révisions et étoiles les plus proches, par matière
+      // le chemin des coupes : combien, et la récompense de chacune
+      chemin,
+      // le livre, onglet « Ce que je sais » : compteur, révisions et étoiles les plus proches, par matière
       savoir: () =>
         SCHOOL().map((s) => {
-          const f = (n, a) => ({ c: n.code, t: n.short, e: etoiles(n), a }),
+          const f = (n, a) => ({ c: n.code, t: n.short, e: etoiles(n), a, k: deSaClasse(n) }),
             de = (...st) => s.notions.filter((n) => st.includes(stateOf(n))),
             due = de('review').sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1)),
             acquis = de('mastered'),
-            presque = acquis.filter((n) => etoiles(n) < 3).sort((a, b) => etoiles(b) - etoiles(a)),
-            cours = de('progress'),
+            presque = acquis.filter((n) => etoiles(n) < 3).sort((a, b) => parClasse(a, b) || etoiles(b) - etoiles(a)),
+            cours = de('progress').sort(parClasse),
             neufs = de('new').filter((n) => A.levelIndex(n.level) <= clsIdx()).sort((a, b) => A.levelIndex(b.level) - A.levelIndex(a.level)); // d'abord celles de sa classe
           return {
             id: s.id,
@@ -2571,7 +2598,7 @@
       .filter(([c]) => codes.has(c))
       .reduce((b, [c, s]) => (s.best > (b ? b.v : -1) ? { c, v: s.best } : b), null);
     const adv = sub.notions.filter((n) => NS(n.code).stars >= 1).sort((a, b) => A.levelIndex(b.level) - A.levelIndex(a.level) || NS(b.code).stars - NS(a.code).stars)[0];
-    const next = sub.notions.filter((n) => ['new', 'progress', 'review'].includes(stateOf(n)) || (stateOf(n) === 'mastered' && NS(n.code).stars < 3)).sort((a, b) => ({ review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(a)] - { review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(b)])).slice(0, 3);
+    const next = sub.notions.filter((n) => ['new', 'progress', 'review'].includes(stateOf(n)) || (stateOf(n) === 'mastered' && NS(n.code).stars < 3)).sort((a, b) => ({ review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(a)] - { review: 0, progress: 1, new: 2, mastered: 3 }[stateOf(b)]) || (sub.spec ? 0 : parClasse(a, b))).slice(0, 3);
     const tabs = ACTIVE().length > 1 ? `<div class="tabs">${ACTIVE().map((s) => `<button class="${s.id === sub.id ? 'on' : ''}" data-act="dash" data-arg="${s.id}">${esc(s.name)}</button>`).join('')}</div>` : '';
     app.innerHTML = `${topbar('Mes progrès')}<main class="dash">${tabs}
       <section class="lvl"><div><span class="tag">Niveau ${esc(sub.name.toLowerCase())}</span><h1 class="big">${esc(head)}</h1><div class="gauge"><i style="width:${Math.round(gauge * 100)}%"></i></div>
@@ -2651,10 +2678,11 @@
     const L = SCHOOL().map((sub) => ({ sub, ...compte(sub), due: sub.notions.filter((n) => stateOf(n) === 'review').length, ko: sub.notions.filter(bloque) }));
     const T = L.reduce((t, x) => ({ s: t.s + x.s, m: t.m + x.m, plus: t.plus + x.plus, due: t.due + x.due, ko: t.ko.concat(x.ko.map((n) => [x.sub, n])) }), { s: 0, m: 0, plus: 0, due: 0, ko: [] });
     const err = (c) => Object.values(P().errors).filter((e) => e.code === c).sort((a, b) => b.n - a.n)[0];
-    return `<section class="btiles"><div><b>${T.s}<small> / ${T.m}</small></b><span>étoiles${T.plus ? ` (+${T.plus} au-delà)` : ''}</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
-      <section class="panel bilan"><h2>Étoiles par matière</h2><div class="bl bh" aria-hidden="true"><span>Matière</span><span></span><span>Étoiles</span><span>À réviser</span><span>Bloque</span></div>
-      ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s + x.plus}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.plus ? `<p class="small">Objectif atteint, et ${plur(x.plus, 'étoile')} de plus.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
-      <p class="small">Touchez une matière pour voir ses notions. Toutes les étoiles comptent, quelle que soit la classe de la notion. L’objectif est le même pour chaque enfant.</p></section>
+    const C = chemin(), re = PAR_COUPE * (C.n + 1) - C.e, rc = RECOMP[C.n];
+    return `<section class="btiles"><div class="tc"><b>${C.n}<small> / ${C.max}</small></b><span><span class="coupe ci">${COUPE}</span> ${C.n > 1 ? 'coupes' : 'coupe'}</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
+      <section class="panel bilan"><h2>Étoiles de ${C.cls} par matière</h2><div class="bl bh" aria-hidden="true"><span>Matière</span><span></span><span>Étoiles</span><span>À réviser</span><span>Bloque</span></div>
+      ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.plus ? `<p class="small">Et ${plur(x.plus, 'étoile')} d’une autre classe.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
+      <p class="small">Touchez une matière pour voir ses notions. ${PAR_COUPE} étoiles de ${C.cls} donnent une coupe et une récompense sur l’île : ${C.n >= C.max ? 'toutes les coupes sont gagnées.' : `${plur(C.e, 'étoile')} en tout, encore ${re} pour la prochaine coupe (${rc ? rc[1].toLowerCase() : OR_COUPE + ' pièces'}).`}${T.plus ? ` ${plur(T.plus, 'étoile')} d’une autre classe rapporte${T.plus > 1 ? 'nt' : ''} des pièces, mais ne compte${T.plus > 1 ? 'nt' : ''} pas pour les coupes.` : ''}</p></section>
       ${T.ko.length ? `<section class="panel"><h2>Ce qui bloque</h2><ul class="errs">${T.ko.slice(0, 8).map(([sub, n]) => { const e = err(n.code), s = NS(n.code), k = s.tests - s.passes; return `<li><b>${esc(n.short)}</b> (${esc(sub.name)}) : ${plur(k, 'test')} raté${k > 1 ? 's' : ''}${e ? `. Erreur fréquente : ${esc(e.msg)}` : ''}</li>`; }).join('')}</ul></section>` : ''}`;
   }
   const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
@@ -2956,7 +2984,7 @@
   };
   ACT.reset2 = () => {
     const p = P();
-    S.profiles[p.id] = Object.assign(newProfile(p.id, p.preset, p.name, p.avatar), p.liens ? { liens: p.liens, coupes: p.coupes || [] } : {});
+    S.profiles[p.id] = Object.assign(newProfile(p.id, p.preset, p.name, p.avatar), { cls: p.cls }, p.liens ? { liens: p.liens, coupes: Array.isArray(p.coupes) ? p.coupes : [] } : {});
     save();
     toast('Profil remis à zéro');
     go(scrHome);
