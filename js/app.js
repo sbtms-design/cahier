@@ -154,7 +154,8 @@
   // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
   const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
   /* ===== Le chemin des coupes : 15 étoiles sur les notions de sa classe = une coupe = une récompense dans l'île ===== */
-  // Les 12 premières coupes, à la portée de toutes les classes, donnent un objet ; les suivantes, ou un objet déjà gagné une autre année, des pièces de l'île.
+  // À chaque coupe, l'enfant choisit dans l'île un objet de son niveau (RECOMP, trois par niveau). Les 12 objets sont à la portée de toutes les classes ;
+  // quand il les a tous, une coupe donne des pièces de l'île.
   const PAR_COUPE = 15,
     OR_COUPE = 100;
   const RECOMP = [['guirlande', 'Guirlande lumineuse'], ['but', 'But et ballon'], ['hamac', 'Hamac'], ['robot', 'Robot'], ['popcorn', 'Machine à pop-corn'], ['scooter', 'Scooter'], ['telescope', 'Télescope'], ['arcade', 'Borne d’arcade'], ['cabane', 'Cabane dans l’arbre'], ['dino', 'Dinosaure géant'], ['bulles', 'Bain à bulles'], ['lit', 'Lit king size']];
@@ -180,6 +181,13 @@
     // profil.coupes sert à lien.js (liens à couper) ; les versions ile-26 à ile-30 y avaient rangé les coupes par matière
     if (p.coupes && !Array.isArray(p.coupes)) delete p.coupes;
     return { cls, n, e: T.e, m: T.m, max: Math.floor(T.m / PAR_COUPE), l: RECOMP, or: OR_COUPE };
+  };
+  // la coupe numéro k donnera-t-elle un objet ? non quand ceux qui restent suffisent à peine aux coupes d'avant
+  const objetPour = (k) => {
+    const i = P().ile || {},
+      f = (i.brico || {}).fait || {},
+      libres = RECOMP.filter(([r]) => !(r === 'scooter' ? i.scoot : f['cp_' + r])).length;
+    return libres > k - 1 - ((i.chem || {})[A.LEVELS[clsIdx()]] || 0);
   };
   const COUPE = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M6 3h12v2h3.500v3c0 2.600-1.900 4.300-4.300 4.600A5.500 5.500 0 0 1 13.300 15v2.500H16V21H8v-3.500h2.700V15a5.500 5.500 0 0 1-3.900-2.400C4.400 12.300 2.500 10.600 2.500 8V5H6zm0 4H4.500v1c0 1.100.6 1.900 1.600 2.300zm12 0v3.300c1-.4 1.500-1.200 1.500-2.300V7z"/></svg>';
   const icoCoupe = (n) => (deSaClasse(n) ? ` <span class="coupe ci" role="img" aria-label="compte pour tes coupes">${COUPE}</span>` : '');
@@ -1502,10 +1510,7 @@
     if (p.coupeUp && !(p.coupeUp > 0)) delete p.coupeUp; // ancien format, avant ile-31
     if (p.coupeUp) {
       const c = p.coupeUp;
-      const rc = RECOMP[c - 1],
-        ile = p.ile || {},
-        eu = !rc || (rc[0] === 'scooter' ? ile.scoot : ((ile.brico || {}).fait || {})['cp_' + rc[0]]);
-      multUpHTML += `<div class="multup"><span class="coupe">${COUPE}</span><div><b>${c === 1 ? 'Ta première coupe' : `Coupe numéro ${c}`} !</b><p>${eu ? `${OR_COUPE} pièces` : `Une récompense : ${esc(rc[1].toLowerCase())}. Elle`} t’attend${eu ? 'ent' : ''} sur L’Île du Phare.</p></div></div>`;
+      multUpHTML += `<div class="multup"><span class="coupe">${COUPE}</span><div><b>${c === 1 ? 'Ta première coupe' : `Coupe numéro ${c}`} !</b><p>${objetPour(c) ? 'Une récompense à choisir t’attend' : `${OR_COUPE} pièces t’attendent`} sur L’Île du Phare.</p></div></div>`;
       delete p.coupeUp;
       save();
     }
@@ -2678,11 +2683,11 @@
     const L = SCHOOL().map((sub) => ({ sub, ...compte(sub), due: sub.notions.filter((n) => stateOf(n) === 'review').length, ko: sub.notions.filter(bloque) }));
     const T = L.reduce((t, x) => ({ s: t.s + x.s, m: t.m + x.m, plus: t.plus + x.plus, due: t.due + x.due, ko: t.ko.concat(x.ko.map((n) => [x.sub, n])) }), { s: 0, m: 0, plus: 0, due: 0, ko: [] });
     const err = (c) => Object.values(P().errors).filter((e) => e.code === c).sort((a, b) => b.n - a.n)[0];
-    const C = chemin(), re = PAR_COUPE * (C.n + 1) - C.e, rc = RECOMP[C.n];
+    const C = chemin(), re = PAR_COUPE * (C.n + 1) - C.e;
     return `<section class="btiles"><div class="tc"><b>${C.n}<small> / ${C.max}</small></b><span><span class="coupe ci">${COUPE}</span> ${C.n > 1 ? 'coupes' : 'coupe'}</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
       <section class="panel bilan"><h2>Étoiles de ${C.cls} par matière</h2><div class="bl bh" aria-hidden="true"><span>Matière</span><span></span><span>Étoiles</span><span>À réviser</span><span>Bloque</span></div>
       ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.plus ? `<p class="small">Et ${plur(x.plus, 'étoile')} d’une autre classe.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
-      <p class="small">Touchez une matière pour voir ses notions. ${PAR_COUPE} étoiles de ${C.cls} donnent une coupe et une récompense sur l’île : ${C.n >= C.max ? 'toutes les coupes sont gagnées.' : `${plur(C.e, 'étoile')} en tout, encore ${re} pour la prochaine coupe (${rc ? rc[1].toLowerCase() : OR_COUPE + ' pièces'}).`}${T.plus ? ` ${plur(T.plus, 'étoile')} d’une autre classe rapporte${T.plus > 1 ? 'nt' : ''} des pièces, mais ne compte${T.plus > 1 ? 'nt' : ''} pas pour les coupes.` : ''}</p></section>
+      <p class="small">Touchez une matière pour voir ses notions. ${PAR_COUPE} étoiles de ${C.cls} donnent une coupe et une récompense sur l’île : ${C.n >= C.max ? 'toutes les coupes sont gagnées.' : `${plur(C.e, 'étoile')} en tout, encore ${re} pour la prochaine coupe (${objetPour(C.n + 1) ? 'un objet à choisir' : OR_COUPE + ' pièces'}).`}${T.plus ? ` ${plur(T.plus, 'étoile')} d’une autre classe rapporte${T.plus > 1 ? 'nt' : ''} des pièces, mais ne compte${T.plus > 1 ? 'nt' : ''} pas pour les coupes.` : ''}</p></section>
       ${T.ko.length ? `<section class="panel"><h2>Ce qui bloque</h2><ul class="errs">${T.ko.slice(0, 8).map(([sub, n]) => { const e = err(n.code), s = NS(n.code), k = s.tests - s.passes; return `<li><b>${esc(n.short)}</b> (${esc(sub.name)}) : ${plur(k, 'test')} raté${k > 1 ? 's' : ''}${e ? `. Erreur fréquente : ${esc(e.msg)}` : ''}</li>`; }).join('')}</ul></section>` : ''}`;
   }
   const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
