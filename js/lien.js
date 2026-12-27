@@ -158,10 +158,11 @@
       prete = false,
       coeur = null,
       reprise = null,
-      relance = null,
       vu = '',
       allure = '{}',
       envoiMaison = null,
+      dernierEnvoi = 0,
+      enRoute = false,
       derniere = null;
     const en = () => !!(v.j && v.j[lui] && v.j[lui].t && Date.now() + ecart - v.j[lui].t < 75000);
     let etaitLa = false;
@@ -269,6 +270,7 @@
     };
     const voir = () => {
       if (document.hidden) {
+        if (envoiMaison) envoyer();
         parti();
         if (es) es.close();
         es = null;
@@ -280,32 +282,45 @@
     };
     document.addEventListener('visibilitychange', voir);
     addEventListener('pagehide', parti);
-    // la maison part quand elle a changé, au plus une fois toutes les 8 secondes
+    // la maison part quand elle a changé, au plus une fois toutes les 8 secondes. Le jeu appelle publie toutes les
+    // 5 secondes : un envoi déjà prévu n'est donc jamais repoussé, il emporte la dernière version
     function publie(d, al) {
       derniere = [d, al];
       if (al !== allure) {
         allure = al;
         battre();
       }
-      if (!vif || !prete || empreinte(d) === l.h0) return;
+      if (!vif || !prete || envoiMaison || empreinte(d) === l.h0) return;
+      envoiMaison = setTimeout(envoyer, Math.max(300, dernierEnvoi + 8000 - Date.now()));
+    }
+    async function envoyer() {
       clearTimeout(envoiMaison);
-      envoiMaison = setTimeout(async () => {
-        try {
-          await appel('PUT', `${R}/h/${l.j}`, d);
-          await appel('PATCH', `${R}/v/j/${l.j}`, { m: Date.now() });
-          l.h0 = empreinte(d);
-        } catch (e) {
-          clearTimeout(relance);
-          relance = setTimeout(() => derniere && publie(...derniere), 30000);
-        }
-      }, 8000);
+      if (!derniere || !prete || l.coupe || enRoute) return (envoiMaison = null);
+      const d = derniere[0];
+      enRoute = true;
+      dernierEnvoi = Date.now();
+      let attend = 0;
+      try {
+        await appel('PUT', `${R}/h/${l.j}`, d);
+        await appel('PATCH', `${R}/v/j/${l.j}`, { m: Date.now() });
+        l.h0 = empreinte(d);
+        garde();
+      } catch (e) {
+        attend = 30000;
+      }
+      enRoute = false;
+      envoiMaison = null;
+      if (attend && vif) envoiMaison = setTimeout(envoyer, attend);
     }
     function ferme(coupe) {
       if (!vif) return;
-      if (!coupe) parti();
+      if (!coupe) {
+        if (envoiMaison) envoyer(); // une maison changée juste avant de quitter part quand même
+        parti();
+      }
       vif = false;
       clearInterval(coeur);
-      for (const t of [reprise, relance, envoiMaison]) clearTimeout(t);
+      for (const t of [reprise, envoiMaison]) clearTimeout(t);
       if (es) es.close();
       es = null;
       document.removeEventListener('visibilitychange', voir);
