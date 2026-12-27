@@ -8,14 +8,14 @@
   const sub = A.subject('geo');
   const add = [
     { code: 'GR3', domain: 'R', title: 'Lire un paysage : les plans et les éléments', short: 'Lire un paysage', level: 'CE2', prereq: ['GP1'] },
-    { code: 'GT1', domain: 'F', title: 'Le territoire français : commune, département, région', short: 'Commune, département, région', level: 'CM1', prereq: ['GF3'] },
+    { code: 'GT1', domain: 'F', title: 'Le territoire français : commune, département, région', short: 'Commune, département, région', level: 'CM2', prereq: ['GF3'] },
     { code: 'GH2', domain: 'H', title: 'Se loger, travailler, avoir des loisirs', short: 'Se loger, travailler', level: 'CM1', prereq: ['GP1'] },
     { code: 'GH6', domain: 'H', title: 'Se nourrir : produire et consommer', short: 'Se nourrir', level: 'CM1', prereq: ['GP1'] },
     { code: 'GF4', domain: 'F', title: 'Les outre-mer', short: 'Les outre-mer', level: 'CM2', prereq: ['GT1'] },
-    { code: 'GH3', domain: 'H', title: 'Se déplacer en France et dans le monde', short: 'Se déplacer', level: 'CM2', prereq: ['GH2'] },
-    { code: 'GH4', domain: 'H', title: 'Communiquer d’un bout à l’autre du monde grâce à Internet', short: 'Internet et le monde', level: 'CM2', prereq: ['GH3'] },
+    { code: 'GH3', domain: 'H', title: 'Se déplacer en France et dans le monde', short: 'Se déplacer', level: 'CM1', prereq: ['GH2'] },
+    { code: 'GH4', domain: 'H', title: 'Communiquer d’un bout à l’autre du monde grâce à Internet', short: 'Internet et le monde', level: 'CM1', prereq: ['GH3'] },
     { code: 'GH5', domain: 'H', title: 'Mieux habiter : le développement durable', short: 'Mieux habiter', level: 'CM2', prereq: ['GH1'] },
-    { code: 'GM2', domain: 'M', title: 'Habiter la Terre : l’eau douce et les inégalités', short: 'Eau douce et inégalités', level: 'CM2', prereq: ['GM1'] },
+    { code: 'GM2', domain: 'M', title: 'Habiter la Terre : l’eau douce et les inégalités', short: 'Eau douce et inégalités', level: 'CM1', prereq: ['GM1'] },
     { code: 'GE2', domain: 'M', title: 'L’Union européenne', short: 'L’Union européenne', level: 'CM2', prereq: ['GE1'] },
   ];
   for (const n of add) if (!sub.notions.some((m) => m.code === n.code)) sub.notions.push(n);

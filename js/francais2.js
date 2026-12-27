@@ -1,4 +1,4 @@
-/* Module Français, deuxième lot : conjugaison (passé composé, passé simple, impératif, conditionnel), vocabulaire (dictionnaire, synonymes et contraires, familles, préfixes et suffixes, sens propre et figuré) et lecture-compréhension (textes courts). */
+/* Module Français, deuxième lot : conjugaison (passé composé, passé simple), vocabulaire (dictionnaire, synonymes et contraires, familles, préfixes et suffixes, sens propre et figuré) et lecture-compréhension (textes courts). */
 (function (g) {
   const A = g.A;
   const { R, pick, shuffle } = A;
@@ -11,14 +11,12 @@
   const sub = A.subject('francais');
   const add = [
     { code: 'FC3', domain: 'C', title: 'Le passé composé', short: 'Passé composé', level: 'CE2', prereq: ['FC1'] },
-    { code: 'FC4', domain: 'C', title: 'Le passé simple (il, ils)', short: 'Passé simple', level: 'CM1', prereq: ['FC3'] },
-    { code: 'FC5', domain: 'C', title: 'L’impératif présent', short: 'Impératif', level: 'CM1', prereq: ['FC1'] },
-    { code: 'FC6', domain: 'C', title: 'Le conditionnel présent', short: 'Conditionnel', level: 'CM2', prereq: ['FC2'] },
+    { code: 'FC4', domain: 'C', title: 'Le passé simple (il, ils)', short: 'Passé simple', level: 'CM2', prereq: ['FC3'] },
     { code: 'FV1', domain: 'V', title: 'L’ordre alphabétique et le dictionnaire', short: 'Ordre alphabétique', level: 'CE2', prereq: [] },
     { code: 'FV2', domain: 'V', title: 'Synonymes et contraires', short: 'Synonymes, contraires', level: 'CE2', prereq: [] },
     { code: 'FV3', domain: 'V', title: 'Les familles de mots', short: 'Familles de mots', level: 'CE2', prereq: ['FV1'] },
-    { code: 'FV4', domain: 'V', title: 'Préfixes et suffixes', short: 'Préfixes, suffixes', level: 'CM1', prereq: ['FV3'] },
-    { code: 'FV5', domain: 'V', title: 'Sens propre et sens figuré', short: 'Sens figuré', level: 'CM2', prereq: ['FV2'] },
+    { code: 'FV4', domain: 'V', title: 'Préfixes et suffixes', short: 'Préfixes, suffixes', level: 'CE2', prereq: ['FV3'] },
+    { code: 'FV5', domain: 'V', title: 'Sens propre et sens figuré', short: 'Sens figuré', level: 'CE2', prereq: ['FV2'] },
     { code: 'FL1', domain: 'L', title: 'Comprendre un texte : trouver les informations', short: 'Comprendre un texte', level: 'CE2', prereq: [] },
     { code: 'FL2', domain: 'L', title: 'Lire entre les lignes : déduire', short: 'Lire entre les lignes', level: 'CM1', prereq: ['FL1'] },
   ];
@@ -28,7 +26,7 @@
   sub.upcoming.L = ['Contes, fables, théâtre'];
   const st = (p, c) => ((p.notions || {})[c] || {}).stars || 0;
   A.BADGES_EXTRA = (A.BADGES_EXTRA || []).concat([
-    { id: 'maitre-conjugaison', name: 'Maître de la conjugaison', desc: 'Les 7 notions de conjugaison réussies', test: (p) => ['FC1', 'FC2', 'FC3', 'FC4', 'FC5', 'FC6', 'FC7'].every((c) => st(p, c) >= 1) },
+    { id: 'maitre-conjugaison', name: 'Maître de la conjugaison', desc: 'Toutes les notions de conjugaison réussies', test: (p) => ['FC1', 'FC2', 'FC3', 'FC4', 'FC7'].every((c) => st(p, c) >= 1) },
     { id: 'lecteur', name: 'Grand lecteur', desc: 'Lecture et vocabulaire réussis', test: (p) => ['FL1', 'FL2', 'FV1', 'FV2'].every((c) => st(p, c) >= 1) },
   ]);
 
@@ -93,57 +91,6 @@
   A.GEN.FC4 = {
     main: (tier) => mix([[4, () => psQ(tier)], [2, psRecoQ]]),
     defi: () => mix([[3, () => psQ(3)], [1, psRecoQ]]),
-  };
-
-  /* ===================== FC5 : l'impératif ===================== */
-  const IMPV = { être: ['sois', 'soyons', 'soyez'], avoir: ['aie', 'ayons', 'ayez'], aller: ['va', 'allons', 'allez'], faire: ['fais', 'faisons', 'faites'], prendre: ['prends', 'prenons', 'prenez'], venir: ['viens', 'venons', 'venez'], finir: ['finis', 'finissons', 'finissez'], choisir: ['choisis', 'choisissons', 'choisissez'] };
-  const impOf = (inf, k) => (IMPV[inf] ? IMPV[inf][k] : inf.slice(0, -2) + ['e', 'ons', 'ez'][k]);
-  const IMP_V = [['fermer', 'la porte'], ['ranger', 'ta chambre', 'notre chambre', 'votre chambre'], ['écouter', 'la maîtresse'], ['regarder', 'le tableau'], ['manger', 'ta soupe', 'notre soupe', 'votre soupe'], ['finir', 'ton travail', 'notre travail', 'votre travail'], ['choisir', 'un livre'], ['être', 'sage', 'sages', 'sages'], ['avoir', 'confiance'], ['aller', 'au lit'], ['faire', 'attention'], ['prendre', 'ton manteau', 'notre manteau', 'votre manteau'], ['venir', 'ici']];
-  const WHO = ['tu', 'nous', 'vous'];
-  function impQ(tier) {
-    const v = pick(tier === 1 ? IMP_V.filter((x) => !IMPV[x[0]] || x[0] === 'finir') : IMP_V);
-    const k = R(0, 2);
-    const f = impOf(v[0], k);
-    const c = v[1 + k] || v[1];
-    const bad = [impOf(v[0], (k + 1) % 3), impOf(v[0], (k + 2) % 3), conj(v[0], 'pres', [1, 3, 4][k]), v[0]];
-    if (k === 0 && /e$/.test(f)) bad.push(f + 's');
-    const ctx = ['On parle à un ami (tu)', 'On parle à toute la bande, en se comptant dedans (nous)', 'On parle à plusieurs personnes (vous)'][k];
-    return qcm('FC5', 'imp', `Mets le verbe à l’impératif. ${ctx} : « ___ ${c} ! » (${v[0]})`, f, bad.filter((b) => b !== f), `« ${cap(f)} ${c} ! » L’impératif n’a pas de sujet écrit.${k === 0 && /e$/.test(f) ? ' Avec tu, les verbes en -er ne prennent pas de s : « range », « mange ».' : ''}`, 'À l’impératif, il n’y a que 3 personnes (tu, nous, vous) et pas de sujet. 1er groupe : range, rangeons, rangez (pas de s avec tu).');
-  }
-  const impRecoQ = () => {
-    const list = [['Range ta chambre !', 'impératif'], ['Tu ranges ta chambre.', 'présent'], ['Écoutez bien !', 'impératif'], ['Vous écoutez bien.', 'présent'], ['Sois prudent !', 'impératif'], ['Allons au parc !', 'impératif'], ['Nous allons au parc.', 'présent'], ['Tu rangeras ta chambre.', 'futur'], ['Fais attention !', 'impératif'], ['Tu fais attention.', 'présent']];
-    const i = R(0, list.length - 1);
-    return qcm('FC5', 'reco' + i, `« ${list[i][0]} » : à quel mode ou temps est le verbe ?`, list[i][1], ['impératif', 'présent', 'futur'], list[i][1] === 'impératif' ? 'C’est un ordre ou un conseil, sans sujet : c’est l’impératif.' : `Il y a un sujet : ce n’est pas l’impératif, c’est le ${list[i][1]}.`, 'L’impératif sert à donner un ordre ou un conseil, et il n’a pas de sujet.', { keepOrder: ['impératif', 'présent', 'futur'], n: 3 });
-  };
-  A.GEN.FC5 = {
-    main: (tier) => mix([[4, () => impQ(tier)], [2, impRecoQ]]),
-    defi: () => impQ(3),
-  };
-
-  /* ===================== FC6 : le conditionnel ===================== */
-  const condOf = (inf, p) => conj(inf, 'fut', 0).replace(/ai$/, '') + ['ais', 'ais', 'ait', 'ions', 'iez', 'aient'][p];
-  const COND_V = [['voler', 'au-dessus des nuages'], ['manger', 'des glaces tous les jours'], ['jouer', 'toute la journée'], ['visiter', 'le monde entier'], ['finir', 'mes devoirs plus vite'], ['être', 'très content'], ['avoir', 'un grand jardin'], ['aller', 'sur la Lune'], ['faire', 'le tour du monde'], ['venir', 'au zoo plus souvent'], ['voir', 'des baleines'], ['prendre', 'l’avion']];
-  const IFS = ['Avec une baguette magique', 'S’il faisait beau demain', 'Si c’était les vacances', 'Avec beaucoup de temps libre', 'Dans un monde idéal'];
-  const SP = [['je', 0], ['tu', 1], ['il', 2], ['elle', 2], ['nous', 3], ['vous', 4], ['ils', 5]];
-  function condQ(tier) {
-    const [inf, c] = pick(tier === 1 ? COND_V.filter((v) => !['être', 'avoir', 'aller', 'faire', 'venir', 'voir', 'prendre'].includes(v[0])) : COND_V);
-    const [s, p] = pick(tier === 1 ? SP.filter((x) => [0, 2, 3].includes(x[1])) : SP);
-    const f = condOf(inf, p);
-    const cc = c.replace('mes devoirs', p === 3 ? 'nos devoirs' : p === 4 ? 'vos devoirs' : p === 1 ? 'tes devoirs' : p === 0 ? 'mes devoirs' : 'ses devoirs').replace('très content', p >= 3 ? 'très contents' : 'très content');
-    const bad = [conj(inf, 'fut', p), conj(inf, 'imp', p), condOf(inf, (p + 2) % 6), conj(inf, 'pres', p)];
-    if (p === 0) bad.push(conj(inf, 'fut', 0));
-    return qcm('FC6', 'cond', `Conjugue au conditionnel présent : ${pick(IFS)}, ${s === 'je' ? '___' : s + ' ___'} ${cc}. (${inf})`, f, bad.filter((b) => b !== f), `… ${jeE(s, f)}${f} ${cc}. Conditionnel = radical du futur + terminaisons de l’imparfait.`, 'Conditionnel : comme le futur, avec les terminaisons de l’imparfait : -rais, -rais, -rait, -rions, -riez, -raient. Attention : je chanterai (futur), je chanterais (conditionnel).');
-  }
-  const futCondQ = () => {
-    const [inf] = pick(COND_V);
-    const cond = A.chance(0.5);
-    const f = cond ? condOf(inf, 0) : conj(inf, 'fut', 0);
-    const s = VOW.test(f) ? 'j’' : 'je ';
-    return qcm('FC6', 'fc' + inf + cond, `« ${cap(s)}${f} » : futur ou conditionnel ?`, cond ? 'conditionnel' : 'futur', ['futur', 'conditionnel'], cond ? `-rais : c’est le conditionnel (on imagine). Le futur serait « ${s}${conj(inf, 'fut', 0)} ».` : `-rai sans s : c’est le futur (ce qui va arriver). Le conditionnel serait « ${s}${condOf(inf, 0)} ».`, 'Astuce : remplace par « il ». Il chantera → futur (je chanterai). Il chanterait → conditionnel (je chanterais).', { n: 2, keepOrder: ['futur', 'conditionnel'] });
-  };
-  A.GEN.FC6 = {
-    main: (tier) => mix([[4, () => condQ(tier)], [2, futCondQ]]),
-    defi: () => mix([[3, () => condQ(3)], [1, futCondQ]]),
   };
 
   /* ===================== FV1 : ordre alphabétique ===================== */
@@ -305,25 +252,6 @@
       H('Les autres verbes', 'Il finit, ils finirent. Il partit, ils partirent. Il prit, il fit, il vit, il dit. Être : il fut, ils furent. Avoir : il eut, ils eurent. Venir : il vint, ils vinrent.'),
     ],
     H('Pour aller plus loin', '« Il finit » peut être au présent ou au passé simple : c’est la même écriture ! C’est le reste de la phrase qui permet de savoir de quel temps il s’agit.')
-  );
-  L('FC5',
-    [H('Des ordres !', '« Range ta chambre ! Mettez vos manteaux ! Partons ! » Ces phrases donnent des ordres ou des conseils. Remarques-tu ce qui manque ?'), H('Le mode des recettes', 'Dans une recette de cuisine, on lit : « Cassez les œufs, ajoutez le sucre, mélangez. » C’est l’impératif.')],
-    [
-      H('Sans sujet', 'L’impératif sert à donner un ordre, un conseil ou une consigne. Il n’a que trois personnes (tu, nous, vous), et on n’écrit pas le sujet.'),
-      H('1er groupe', 'Range, rangeons, rangez. Attention : avec tu, pas de s à la fin des verbes en -er : « Range ta chambre », « Mange ta soupe ».'),
-      H('Les autres verbes', 'Finis, finissons, finissez. Fais, faisons, faites. Prends, prenons, prenez. Va, allons, allez. Sois, soyons, soyez. Aie, ayons, ayez.'),
-    ],
-    H('Pour aller plus loin', 'On ajoute un s à « va » ou « mange » quand ils sont suivis de « y » ou « en », pour que ça sonne mieux : « Vas-y ! », « Manges-en ! ».')
-  );
-  L('FC6',
-    [H('Et si…', '« Si j’avais une baguette magique, je transformerais mon frère en grenouille ! » Pour imaginer, on utilise le conditionnel.'), H('Être poli', '« Je voudrais un croissant, s’il vous plaît. » Le conditionnel sert aussi à demander poliment.')],
-    [
-      H('À quoi il sert', 'Le conditionnel exprime ce qui pourrait arriver sous une condition (avec « si »), un souhait, ou une demande polie.'),
-      H('Comment le former', 'On prend le radical du futur et les terminaisons de l’imparfait : je chanterais, tu chanterais, il chanterait, nous chanterions, vous chanteriez, ils chanteraient.'),
-      H('Futur ou conditionnel ?', 'Je chanterai (futur, sans s) / je chanterais (conditionnel). Astuce : remplace par « il » : il chantera (futur), il chanterait (conditionnel).'),
-      H('Les irréguliers', 'Ils gardent le radical du futur : je serais, j’aurais, j’irais, je ferais, je viendrais, je verrais, je prendrais.'),
-    ],
-    H('Pour aller plus loin', 'Après « si », on ne met jamais le conditionnel, mais l’imparfait : « Si j’avais (et pas si j’aurais) des ailes, je volerais. »')
   );
   L('FV1',
     [H('Un gros livre rangé', 'Un dictionnaire contient des dizaines de milliers de mots. Pourtant, on trouve n’importe lequel en quelques secondes. Quel est le secret ?'), H('A, B, C…', 'Comment sait-on que « chat » vient avant « chien » dans le dictionnaire ?')],

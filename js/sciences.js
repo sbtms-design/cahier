@@ -14,7 +14,7 @@
     { code: 'ST1', domain: 'V', title: 'Les plantes : besoins et cycle de vie', short: 'Les plantes', level: 'CE2', prereq: [] },
     { code: 'ST2', domain: 'T', title: 'Les matériaux et leurs propriétés', short: 'Les matériaux', level: 'CE2', prereq: [] },
     { code: 'ST3', domain: 'M', title: 'L’électricité : les circuits simples', short: 'L’électricité', level: 'CE2', prereq: [] },
-    { code: 'ST4', domain: 'V', title: 'Bien manger et digérer', short: 'L’alimentation', level: 'CM1', prereq: ['ST1'] },
+    { code: 'ST4', domain: 'V', title: 'Bien manger et digérer', short: 'L’alimentation', level: 'CM2', prereq: ['ST1'] },
     { code: 'ST5', domain: 'V', title: 'Les chaînes alimentaires', short: 'Qui mange qui ?', level: 'CM1', prereq: ['ST1'] },
     { code: 'ST6', domain: 'T', title: 'Leviers, engrenages et mécanismes', short: 'Les mécanismes', level: 'CM1', prereq: ['ST2'] },
     { code: 'ST7', domain: 'P', title: 'La météo, le climat et les saisons', short: 'Météo et saisons', level: 'CM1', prereq: [] },

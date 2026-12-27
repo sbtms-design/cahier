@@ -18,17 +18,17 @@
     { code: 'FO8', domain: 'O', title: 'Homophones : leur / leurs, quel / qu’elle', short: 'leur / leurs, quel…', level: 'CM2', prereq: ['FO6'] },
     { code: 'FG3', domain: 'G', title: 'Les types et les formes de phrases', short: 'Types de phrases', level: 'CE2', prereq: [] },
     { code: 'FG4', domain: 'G', title: 'Les compléments du verbe : COD et COI', short: 'COD et COI', level: 'CM1', prereq: ['FG2'] },
-    { code: 'FG5', domain: 'G', title: 'Les compléments circonstanciels : lieu, temps, manière, cause', short: 'Compléments circonstanciels', level: 'CM1', prereq: ['FG2'] },
+    { code: 'FG5', domain: 'G', title: 'Les compléments circonstanciels : lieu, temps, cause', short: 'Compléments circonstanciels', level: 'CM2', prereq: ['FG2'] },
     { code: 'FG7', domain: 'G', title: 'Les pronoms personnels', short: 'Pronoms', level: 'CM1', prereq: ['FG2'] },
     { code: 'FG6', domain: 'G', title: 'L’attribut du sujet', short: 'Attribut du sujet', level: 'CM2', prereq: ['FG4'] },
     { code: 'FG8', domain: 'G', title: 'Phrase simple et phrase complexe', short: 'Propositions', level: 'CM2', prereq: ['FG2'] },
     { code: 'FC7', domain: 'C', title: 'Le plus-que-parfait', short: 'Plus-que-parfait', level: 'CM2', prereq: ['FC3'] },
     { code: 'FL3', domain: 'L', title: 'Contes, fables, poésie, théâtre : reconnaître les genres', short: 'Contes, fables, théâtre', level: 'CM1', prereq: ['FL1'] },
     { code: 'FE1', domain: 'E', title: 'La ponctuation et les majuscules', short: 'Ponctuation', level: 'CE2', prereq: [] },
-    { code: 'FE2', domain: 'E', title: 'Enrichir une phrase : adjectifs et compléments du nom', short: 'Enrichir une phrase', level: 'CM1', prereq: ['FG1'] },
+    { code: 'FE2', domain: 'E', title: 'Enrichir une phrase : adjectifs et compléments du nom', short: 'Enrichir une phrase', level: 'CM2', prereq: ['FG1'] },
   ];
   for (const n of add) if (!sub.notions.some((m) => m.code === n.code)) sub.notions.push(n);
-  Object.assign(sub.upcoming, { O: [], G: [], C: [], V: [], L: [], E: ['Écrire un récit'] });
+  Object.assign(sub.upcoming, { O: [], G: [], C: [], V: [], L: [], E: [] });
   const st = (p, c) => ((p.notions || {})[c] || {}).stars || 0;
   A.BADGES_EXTRA = (A.BADGES_EXTRA || []).concat([
     { id: 'as-grammaire', name: 'As de la grammaire', desc: 'Toutes les notions de grammaire réussies', test: (p) => ['FG1', 'FG2', 'FG3', 'FG4', 'FG5', 'FG6', 'FG7', 'FG8'].every((c) => st(p, c) >= 1) },
@@ -305,14 +305,13 @@
   const CC = {
     'de lieu (où ?)': ['Les enfants jouent [dans la cour].', '[Sous le lit], le chat se cache.', 'Nous pique-niquons [au bord de la rivière].', 'Mon oncle habite [à Marseille].', 'Les vaches broutent [dans le pré].'],
     'de temps (quand ?)': ['[Chaque matin], je bois du lait.', 'Nous partirons [après le goûter].', '[Hier], il a neigé.', 'Le spectacle commence [à huit heures].', '[En hiver], les ours dorment.'],
-    'de manière (comment ?)': ['La tortue avance [lentement].', 'Léa chante [avec joie].', 'Il a ouvert la porte [sans bruit].', 'Tom écrit [soigneusement].', 'Le chien court [à toute vitesse].'],
     'de cause (pourquoi ?)': ['Il est resté au lit [à cause de sa fièvre].', 'La route est fermée [parce qu’il a neigé].', '[Grâce à ton aide], j’ai réussi.', 'Elle tremble [de peur].'],
   };
   const ccQ = (tier) => {
-    const cats = tier <= 1 ? Object.keys(CC).slice(0, 3) : Object.keys(CC);
+    const cats = tier <= 1 ? Object.keys(CC).slice(0, 2) : Object.keys(CC);
     const c = pick(cats);
     const b = parseB(pick(CC[c]));
-    const q = qcm('FG5', 'cc' + b.plain, 'Quel complément circonstanciel est surligné ?', c, cats, `« ${b.grp} » répond à la question « ${c.match(/\((.+)\)/)[1]} » : c’est un complément circonstanciel ${c.replace(/ \(.+\)/, '')}.`, 'Pose les questions : où ? quand ? comment ? pourquoi ?', { n: cats.length, keepOrder: cats });
+    const q = qcm('FG5', 'cc' + b.plain, 'Quel complément circonstanciel est surligné ?', c, cats, `« ${b.grp} » répond à la question « ${c.match(/\((.+)\)/)[1]} » : c’est un complément circonstanciel ${c.replace(/ \(.+\)/, '')}.`, 'Pose les questions : où ? quand ? pourquoi ?', { n: cats.length, keepOrder: cats });
     q.visual = b.html;
     return q;
   };
@@ -553,13 +552,13 @@
     H('Pour aller plus loin', 'Certains verbes ont deux compléments : « Je donne un os (COD) au chien (COI). » On parle alors de COS, complément d’objet second.')
   );
   L('FG5',
-    [H('Où ? Quand ? Comment ?', '« Le chat dort. » Où ? Quand ? Comment ? Les compléments circonstanciels racontent les circonstances.'), H('Les compléments qui bougent', 'Certains groupes peuvent changer de place ou disparaître sans que la phrase perde son sens. Lesquels ?')],
+    [H('Où ? Quand ? Pourquoi ?', '« Le chat dort. » Où ? Quand ? Pourquoi ? Les compléments circonstanciels racontent les circonstances.'), H('Les compléments qui bougent', 'Certains groupes peuvent changer de place ou disparaître sans que la phrase perde son sens. Lesquels ?')],
     [
-      H('Lieu, temps, manière', 'Lieu : où ? (dans la cour). Temps : quand ? (chaque matin). Manière : comment ? (lentement, avec joie).'),
-      H('Cause', 'Au CM2, on ajoute la cause : pourquoi ? (à cause de sa fièvre, parce qu’il a neigé, grâce à ton aide).'),
+      H('Lieu et temps', 'Lieu : où ? (dans la cour). Temps : quand ? (chaque matin).'),
+      H('Cause', 'La cause répond à la question : pourquoi ? (à cause de sa fièvre, parce qu’il a neigé, grâce à ton aide).'),
       H('Le test', 'Un complément circonstanciel peut être déplacé (Chaque matin, je bois du lait → Je bois du lait chaque matin) ou supprimé (Je bois du lait).'),
     ],
-    H('Pour aller plus loin', 'Il en existe d’autres : le but (pour gagner), le moyen (en bus), l’accompagnement (avec ses amis)… Tu les verras au collège !')
+    H('Pour aller plus loin', 'Il en existe d’autres : la manière (lentement), le but (pour gagner), le moyen (en bus), l’accompagnement (avec ses amis)… Tu les verras au collège !')
   );
   L('FG7',
     [H('Le chat, le chat, le chat…', '« Léa a un chat. Le chat est roux. Léa caresse le chat. » Pas très joli ! Comment éviter la répétition ?'), H('De petits remplaçants', 'Il, elle, le, la, lui, leur… Les pronoms prennent la place des noms.')],
@@ -620,7 +619,7 @@
     [
       H('L’adjectif', 'Il se place près du nom et dit comment il est : un petit chat, une tempête terrible. Il s’accorde avec le nom.'),
       H('Le complément du nom', 'Il est relié au nom par un petit mot (de, à, en, aux) : une tarte aux pommes, un pull en laine, le vélo de Tom.'),
-      H('D’autres ajouts', 'On peut aussi ajouter des compléments circonstanciels (où, quand, comment) : Le petit chat roux dort sur le canapé du salon.'),
+      H('D’autres ajouts', 'On peut aussi ajouter des compléments circonstanciels (où, quand, pourquoi) : Le petit chat roux dort sur le canapé du salon.'),
     ],
     H('Pour aller plus loin', 'Au CM2, on découvre aussi la proposition relative : « le chat qui dort sur le canapé ». Elle enrichit le nom avec une petite phrase.')
   );

@@ -19,7 +19,7 @@
     { code: 'GF1', domain: 'F', title: 'Le relief et les mers de France', short: 'Montagnes et mers', level: 'CE2', prereq: [] },
     { code: 'GF2', domain: 'F', title: 'Les grands fleuves de France', short: 'Les fleuves', level: 'CE2', prereq: ['GF1'] },
     { code: 'GP1', domain: 'H', title: 'Les paysages : ville, campagne, montagne, littoral', short: 'Les paysages', level: 'CE2', prereq: [] },
-    { code: 'GF3', domain: 'F', title: 'Les régions et les grandes villes de France', short: 'Régions et villes', level: 'CM1', prereq: ['GF2'] },
+    { code: 'GF3', domain: 'F', title: 'Les régions et les grandes villes de France', short: 'Régions et villes', level: 'CM2', prereq: ['GF2'] },
     { code: 'GH1', domain: 'H', title: 'Consommer en France : l’eau et l’énergie', short: 'L’eau et l’énergie', level: 'CM1', prereq: ['GP1'] },
     { code: 'GE1', domain: 'M', title: 'Les pays d’Europe et leurs capitales', short: 'Pays d’Europe', level: 'CM2', prereq: ['GM1'] },
   ];

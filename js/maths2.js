@@ -1,71 +1,10 @@
-/* Maths, compléments du programme : échelles (plans, cartes, maquettes) et premières probabilités (certain, possible, impossible ; comparer des chances). */
+/* Maths, compléments du programme : premières probabilités (certain, possible, impossible ; comparer des chances). */
 (function (g) {
   const A = g.A;
   const { R, pick, shuffle } = A;
   const ML = A.ML;
   const svg = (w, h, body, label, maxw = 420) => `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${maxw}px" role="img" aria-label="${label}">${body}</svg>`;
   const tx = (x, y, t, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" font-family="Nunito,system-ui,sans-serif" font-weight="${o.w || 800}" font-size="${o.s || 15}" fill="${o.c || 'currentColor'}">${t}</text>`;
-
-  /* ===================== P5 : échelles ===================== */
-  // Barre d'échelle et trajet de n barres
-  const barFig = (n, val, unit) => {
-    const u = 60, x0 = 20;
-    let s = `<rect x="${x0}" y="20" width="${u}" height="8" fill="currentColor"/>` + tx(x0, 14, '0', { s: 13 }) + tx(x0 + u, 14, `${val} ${unit}`, { s: 13 });
-    s += `<path d="M${x0} 70 h${n * u}" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>`;
-    for (let i = 0; i <= n; i++) s += `<line x1="${x0 + i * u}" y1="62" x2="${x0 + i * u}" y2="78" stroke="#c0392b" stroke-width="2"/>`;
-    s += `<circle cx="${x0}" cy="70" r="7" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="${x0 + n * u}" cy="70" r="7" fill="#fff" stroke="currentColor" stroke-width="2"/>` + tx(x0, 100, 'A', { s: 14 }) + tx(x0 + n * u, 100, 'B', { s: 14 });
-    return svg(x0 * 2 + n * u + 10, 110, s, 'barre d’échelle et trajet');
-  };
-  const planQ = (tier) => {
-    const k = pick(tier <= 1 ? [1, 2] : [2, 3, 5, 10]);
-    const a = R(2, tier <= 1 ? 6 : 12);
-    const obj = pick(['la chambre', 'le salon', 'la cuisine', 'le jardin', 'la cour de l’école']);
-    return ML.qn(ML.fp('P5', 'plan', k, a, obj), `Sur le plan, 1 cm représente ${k} m en vrai. Sur le plan, ${obj} mesure ${a} cm de long. Quelle est sa longueur réelle ?`, a * k, `1 cm → ${k} m, donc ${a} cm → ${a} × ${k} = ${a * k} m.`, `Chaque centimètre du plan vaut ${k} m : multiplie.`, { unit: 'm' });
-  };
-  const invQ = () => {
-    const k = pick([2, 5, 10]);
-    const a = R(2, 10);
-    return ML.qn(ML.fp('P5', 'inv', k, a), `Sur un plan, 1 cm représente ${k} m. Un mur mesure ${a * k} m en vrai. Combien de centimètres mesure-t-il sur le plan ?`, a, `${a * k} m ÷ ${k} = ${a} : il faut ${a} cm sur le plan.`, 'Combien de fois y a-t-il ' + k + ' m dans ' + a * k + ' m ?', { unit: 'cm' });
-  };
-  const mapQ = (tier) => {
-    const k = pick(tier <= 2 ? [1, 2, 5, 10] : [5, 10, 20, 25, 50]);
-    const a = R(2, tier <= 2 ? 9 : 12);
-    const [v1, v2] = shuffle(['Lyon', 'Grenoble', 'Annecy', 'Valence', 'Chambéry', 'Saint-Étienne']).slice(0, 2);
-    return ML.qn(ML.fp('P5', 'carte', k, a, v1), `Sur une carte, 1 cm représente ${k} km. ${v1} et ${v2} sont à ${a} cm l’une de l’autre sur la carte. Quelle est la distance réelle à vol d’oiseau ?`, a * k, `${a} × ${k} = ${a * k} km.`, `1 cm → ${k} km. Et ${a} cm ?`, { unit: 'km' });
-  };
-  const barQ = () => {
-    const val = pick([2, 5, 10, 50, 100]);
-    const unit = val >= 50 ? 'm' : 'km';
-    const n = R(2, 5);
-    return ML.qn(ML.fp('P5', 'barre', val, n), `Avec la barre d’échelle, quelle est la longueur réelle du trajet de A à B ?`, n * val, `Le trajet mesure ${n} fois la barre : ${n} × ${val} = ${n * val} ${unit}.`, 'Compte combien de fois la barre noire entre dans le trajet rouge.', { unit, visual: barFig(n, val, unit) });
-  };
-  const RATIO = [['1/100', '1 m'], ['1/1 000', '10 m'], ['1/10 000', '100 m'], ['1/100 000', '1 km'], ['1/50 000', '500 m'], ['1/25 000', '250 m']];
-  const ratioQ = () => {
-    const [e, v] = pick(RATIO);
-    return ML.qc(ML.fp('P5', 'ratio', e), `Sur une carte à l’échelle ${e}, que représente 1 cm ?`, v, shuffle(RATIO.map((x) => x[1]).filter((x) => x !== v)), `À l’échelle ${e}, 1 cm sur la carte représente ${e.split('/')[1]} cm en vrai, soit ${v}.`, 'L’échelle 1/1 000 veut dire : la réalité est 1 000 fois plus grande. 100 cm = 1 m ; 100 000 cm = 1 km.');
-  };
-  const maquetteQ = () => {
-    const [m, real, e, r] = pick([['d’une voiture', 'la vraie voiture', 10, 40], ['d’un avion', 'le vrai avion', 100, 30], ['d’un bateau', 'le vrai bateau', 50, 60], ['d’une maison', 'la vraie maison', 100, 12], ['d’une voiture de collection', 'la vraie voiture', 43, 10]]);
-    const v = e * r;
-    return ML.qn(ML.fp('P5', 'maq', m, e, r), `La maquette ${m} est au 1/${e}. Elle mesure ${r} cm. Combien mesure ${real}, en centimètres ?`, v, `Au 1/${e}, la réalité est ${e} fois plus grande : ${r} × ${e} = ${v} cm, soit ${ML.f(v / 100)} m.`, `1/${e} : la réalité est ${e} fois plus grande que la maquette.`, { unit: 'cm' });
-  };
-  ML.add(
-    { code: 'P5', domain: 'P', title: 'Échelles : plans, cartes et maquettes', short: 'Échelles', level: 'CM2', prereq: ['P4'] },
-    {
-      main: (tier) => (tier <= 1 ? (A.chance(0.6) ? planQ(1) : barQ()) : tier === 2 ? pick([() => planQ(2), barQ, () => mapQ(2), invQ])() : pick([() => mapQ(3), invQ, ratioQ, maquetteQ])()),
-      defi: () => pick([invQ, ratioQ, maquetteQ, () => mapQ(3)])(),
-    },
-    ML.lesson(
-      [['Le monde en petit', 'Une carte de France tient sur une page, et pourtant la France mesure presque 1 000 km. Comment fait-on ?'], ['Le plan de ta chambre', 'Pour dessiner ta chambre sur une feuille, il faut tout réduire… mais de la même façon !']],
-      [
-        ['L’échelle', 'L’échelle dit combien vaut 1 cm du plan dans la réalité. « 1 cm représente 2 m » : 3 cm sur le plan font 3 × 2 = 6 m en vrai. C’est de la proportionnalité.'],
-        ['La barre d’échelle', 'Sur les cartes, une petite barre indique une distance réelle. On compte combien de fois elle entre dans le trajet, puis on multiplie.', barFig(3, 5, 'km')],
-        ['L’échelle en fraction', '1/100 000 veut dire : la réalité est 100 000 fois plus grande. 1 cm sur la carte = 100 000 cm = 1 km en vrai.'],
-        ['Dans les deux sens', 'Du plan vers la réalité : on multiplie. De la réalité vers le plan : on divise. Un mur de 10 m, à l’échelle 1 cm pour 2 m, fait 10 ÷ 2 = 5 cm sur le plan.'],
-      ],
-      'Les petites voitures de collection sont souvent au 1/43 : la vraie voiture est 43 fois plus grande. Les trains électriques miniatures sont souvent au 1/87.'
-    )
-  );
 
   /* ===================== P7 : probabilités ===================== */
   const COLS = { rouge: '#e74c3c', bleue: '#3498db', verte: '#27ae60', jaune: '#f1c40f' };

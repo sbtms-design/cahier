@@ -105,7 +105,7 @@
     return svg(340, 180, s, 'deux droites');
   };
   ML.add(
-    { code: 'G2', domain: 'G', title: 'Droites parallèles et perpendiculaires', short: 'Parallèles', level: 'CE2', prereq: ['G1'] },
+    { code: 'G2', domain: 'G', title: 'Droites parallèles et perpendiculaires', short: 'Parallèles', level: 'CM1', prereq: ['G1'] },
     {
       main(tier) {
         const t = pick(tier === 1 ? ['voir'] : tier === 2 ? ['voir', 'vf'] : ['vf', 'prop', 'voir']);
@@ -209,106 +209,106 @@
     return svg(280, 240, s + dot(cx, cy, ''), 'angle', 260);
   };
   ML.add(
-    { code: 'G4', domain: 'G', title: 'Angles : droit, aigu, obtus', short: 'Les angles', level: 'CM1', prereq: ['G2'] },
+    { code: 'G4', domain: 'G', title: 'Angles : comparer, reconnaître l’angle droit', short: 'Les angles', level: 'CM1', prereq: ['G2'] },
     {
       main(tier) {
-        const t = pick(tier === 1 ? ['type'] : tier === 2 ? ['type', 'compare', 'heure'] : ['heure', 'compare', 'type', 'plat']);
+        const t = pick(tier === 1 ? ['type'] : tier === 2 ? ['type', 'compare', 'heure'] : ['heure', 'compare', 'type', 'vf']);
+        const C3 = ['plus petit que l’angle droit', 'un angle droit', 'plus grand que l’angle droit'];
         if (t === 'type') {
-          const kind = pick(['aigu', 'droit', 'obtus']);
-          const deg = kind === 'droit' ? 90 : kind === 'aigu' ? R(tier === 1 ? 20 : 55, tier === 1 ? 60 : 78) : R(tier === 1 ? 120 : 102, tier === 1 ? 160 : 125),
+          const k = R(0, 2);
+          const deg = k === 1 ? 90 : k === 0 ? R(tier === 1 ? 20 : 45, tier === 1 ? 60 : 76) : R(tier === 1 ? 120 : 104, tier === 1 ? 160 : 130),
             rot = R(0, 11) * 15;
-          return ML.qc(ML.fp('G4', t, deg, rot), 'Cet angle est…', kind, ['aigu', 'droit', 'obtus'], kind === 'droit' ? 'Il est exactement comme le coin de l’équerre : droit.' : kind === 'aigu' ? 'Il est plus fermé qu’un angle droit : aigu.' : 'Il est plus ouvert qu’un angle droit : obtus.', 'Compare avec le coin d’une feuille.', { visual: angSVG(deg, rot) });
+          return ML.qc(ML.fp('G4', t, deg, rot), 'Cet angle est…', C3[k], C3, k === 1 ? 'Il est exactement comme le coin de l’équerre : c’est un angle droit.' : k === 0 ? 'Il est plus fermé que le coin de l’équerre : il est plus petit que l’angle droit.' : 'Il est plus ouvert que le coin de l’équerre : il est plus grand que l’angle droit.', 'Compare avec le coin d’une feuille.', { visual: angSVG(deg, rot) });
         }
         if (t === 'compare') {
+          const gap = tier === 2 ? 30 : 20;
           const a = R(4, 16) * 10;
           let b = R(4, 16) * 10;
-          while (Math.abs(b - a) < 20) b = R(4, 16) * 10;
+          while (Math.abs(b - a) < gap) b = R(4, 16) * 10;
           const r1 = R(0, 7) * 15,
             r2 = R(0, 7) * 15;
-          return ML.qc(ML.fp('G4', t, a, b, r1, r2), 'Quel angle est le plus grand : le rouge (1) ou le vert (2) ?', a > b ? 'l’angle 1' : 'l’angle 2', ['l’angle 1', 'l’angle 2', 'ils sont égaux'], `C’est l’angle le plus ouvert, peu importe la longueur des traits.`, 'Un angle se mesure par son ouverture, pas par la longueur de ses côtés.', {
+          return ML.qc(ML.fp('G4', t, a, b, r1, r2), 'Quel angle est le plus grand : le rouge (1) ou le vert (2) ?', a > b ? 'l’angle 1' : 'l’angle 2', ['l’angle 1', 'l’angle 2', 'ils sont égaux'], 'C’est l’angle le plus ouvert, peu importe la longueur des traits.', 'Un angle se compare par son ouverture, pas par la longueur de ses côtés.', {
             visual: `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><div style="color:var(--coral)">1${angSVG(a, r1).replace('max-width:260px', 'max-width:180px')}</div><div style="color:var(--ok,#2a8a4a)">2${angSVG(b, r2).replace('max-width:260px', 'max-width:180px')}</div></div>`,
           });
         }
         if (t === 'heure') {
-          const h = R(1, 11);
+          const h = pick([1, 2, 3, 4, 5, 7, 8, 9, 10, 11]);
           const d = Math.min(30 * h, 360 - 30 * h);
-          const right = d === 90 ? 'droit' : d < 90 ? 'aigu' : d === 180 ? 'plat' : 'obtus';
-          return ML.qc(ML.fp('G4', t, h), `À ${h} h pile, les aiguilles d’une horloge forment un angle…`, right, ['aigu', 'droit', 'obtus', 'plat'], `Entre deux nombres, il y a 30°. À ${h} h, l’angle mesure ${d}° : il est ${right}.`, 'À 3 h, les aiguilles font un angle droit.', { visual: A.svgClock ? A.svgClock(h, 0, { size: 140 }) : '' });
+          const k = d === 90 ? 1 : d < 90 ? 0 : 2;
+          return ML.qc(ML.fp('G4', t, h), `À ${h} h pile, l’angle entre les aiguilles est…`, C3[k], C3, `À 3 h et à 9 h, les aiguilles forment un angle droit. À ${h} h, l’angle est ${k === 1 ? 'droit' : C3[k]}.`, 'À 3 h, les aiguilles font un angle droit.', { visual: A.svgClock ? A.svgClock(h, 0, { size: 140 }) : '' });
         }
-        const deg = pick([45, 90, 180, 30, 120, 60, 150, 135]);
-        const right = deg === 90 ? 'droit' : deg === 180 ? 'plat' : deg < 90 ? 'aigu' : 'obtus';
-        return ML.qc(ML.fp('G4', t, deg), `Un angle de ${deg}° est…`, right, ['aigu', 'droit', 'obtus', 'plat'], `Aigu : moins de 90°. Droit : 90°. Obtus : entre 90° et 180°. Plat : 180°. Donc ${deg}° est ${right}.`, 'L’angle droit mesure 90°.');
+        const [k, truth, why] = pick([
+          ['Si on allonge les côtés d’un angle, l’angle devient plus grand.', false, 'L’angle dépend seulement de l’ouverture, pas de la longueur des côtés.'],
+          ['On peut vérifier un angle droit avec une équerre.', true, 'L’équerre a un angle droit : on la pose dans le coin.'],
+          ['Un carré a quatre angles droits.', true, 'Le rectangle aussi.'],
+          ['Pour comparer deux angles, on peut utiliser du papier calque.', true, 'On décalque le premier et on le pose sur le second.'],
+          ['Deux angles superposables sont égaux.', true, 'S’ils se recouvrent exactement, ils ont la même ouverture.'],
+          ['Un triangle peut avoir deux angles droits.', false, 'Les deux côtés seraient parallèles : le triangle ne se fermerait jamais.'],
+          ['Un losange a toujours quatre angles droits.', false, 'Seulement si c’est un carré.'],
+        ]);
+        return ML.vf(ML.fp('G4', t, k), k, truth, `${truth ? 'Vrai' : 'Faux'}. ${why}`, 'Pense à l’équerre et au papier calque.');
       },
       defi() {
-        const h = R(1, 11),
-          m = pick([0, 30]);
-        const ah = 30 * h + m / 2,
-          am = 6 * m;
-        let d = Math.abs(ah - am);
-        d = Math.min(d, 360 - d);
-        return ML.qn(ML.fp('G4d', h, m), `Quel angle (en degrés) forment les aiguilles à ${h} h ${m ? '30' : 'pile'} ? (Le plus petit des deux.)`, d, `La grande aiguille avance de 6° par minute, la petite de 30° par heure${m ? ', et de 15° en une demi-heure' : ''}. Écart : ${d}°.`, 'Le tour complet fait 360°, donc 30° entre deux nombres. À la demie, la petite aiguille est entre deux nombres !', { unit: '°' });
+        const n = R(2, 9),
+          fig = pick([['carré', 4], ['rectangle', 4], ['triangle rectangle', 1]]);
+        return ML.qn(ML.fp('G4d', n, fig[0]), `On dessine ${n} ${fig[0].replace(/(\S+)/g, '$1s')} séparés. Combien d’angles droits y a-t-il en tout, dans les coins de ces figures ?`, n * fig[1], `Un ${fig[0]} a ${fig[1]} angle${fig[1] > 1 ? 's' : ''} droit${fig[1] > 1 ? 's' : ''} : ${n} × ${fig[1]} = ${n * fig[1]}.`, `Combien d’angles droits dans un seul ${fig[0]} ?`);
       },
     },
     ML.lesson(
-      [['Le coin de la feuille', 'Le coin d’une feuille est un angle droit. Tous les autres angles sont plus fermés ou plus ouverts.'], ['Le livre', 'Ouvre un livre doucement : l’angle entre les pages grandit, de aigu à droit puis obtus.']],
-      [['Angle droit', 'C’est l’angle du coin de l’équerre. On le marque d’un petit carré.', angSVG(90, 0)], ['Angle aigu', 'Plus fermé qu’un angle droit.', angSVG(45, 0)], ['Angle obtus', 'Plus ouvert qu’un angle droit.', angSVG(130, 0)], ['Attention', 'La taille d’un angle ne dépend pas de la longueur de ses côtés, seulement de son ouverture.']],
-      'Les angles se mesurent en degrés : l’angle droit fait 90°, un tour complet 360°. Ce nombre vient des Babyloniens, qui comptaient en base 60, il y a plus de 4 000 ans.'
+      [['Le coin de la feuille', 'Le coin d’une feuille est un angle droit. Les autres angles sont plus fermés ou plus ouverts.'], ['Le livre', 'Ouvre un livre doucement : l’angle entre les pages grandit.']],
+      [['L’angle droit', 'C’est l’angle du coin de l’équerre. On le marque d’un petit carré.', angSVG(90, 0)], ['Plus petit que l’angle droit', 'Il est plus fermé que le coin de l’équerre.', angSVG(45, 0)], ['Plus grand que l’angle droit', 'Il est plus ouvert que le coin de l’équerre.', angSVG(130, 0)], ['Attention', 'La taille d’un angle ne dépend pas de la longueur de ses côtés, seulement de son ouverture. Pour comparer deux angles, on peut en décalquer un et le poser sur l’autre.']],
+      'Les angles se mesurent en degrés : l’angle droit fait 90°. Tu l’apprendras au CM2. Ce nombre vient des Babyloniens, qui comptaient en base 60, il y a plus de 4 000 ans.'
     )
   );
 
-  // G5 : cercle
-  const circSVG = (kind) => {
-    let s = `<circle cx="110" cy="100" r="80" fill="none" stroke="var(--geo)" stroke-width="3.5"/>` + dot(110, 100, 'O', 'currentColor', 0, 22);
-    const a = rad(R(0, 11) * 30);
-    if (kind === 'rayon') s += ln(110, 100, 110 + 80 * Math.cos(a), 100 + 80 * Math.sin(a), 'var(--coral)');
-    if (kind === 'diametre') s += ln(110 - 80 * Math.cos(a), 100 - 80 * Math.sin(a), 110 + 80 * Math.cos(a), 100 + 80 * Math.sin(a), 'var(--coral)');
-    if (kind === 'corde') s += ln(110 + 80 * Math.cos(a), 100 + 80 * Math.sin(a), 110 + 80 * Math.cos(a + 1.6), 100 + 80 * Math.sin(a + 1.6), 'var(--coral)');
-    return svg(220, 200, s, 'cercle', 220);
+  // G5 : le cercle, ensemble de points à la même distance du centre (rayon et diamètre sont au programme de 6e)
+  const circSVG = (k, ang, seg) => {
+    const a = rad(ang), x = 110 + 62 * k * Math.cos(a), y = 100 + 62 * k * Math.sin(a);
+    return svg(220, 200, `<circle cx="110" cy="100" r="62" fill="none" stroke="var(--geo)" stroke-width="3.5"/>` + (seg ? ln(110, 100, x, y, 'var(--coral)') : '') + dot(110, 100, 'O') + dot(x, y, 'A'), 'cercle', 220);
   };
   ML.add(
-    { code: 'G5', domain: 'G', title: 'Cercle : centre, rayon, diamètre', short: 'Le cercle', level: 'CE2', prereq: ['G1'] },
+    { code: 'G5', domain: 'G', title: 'Le cercle et le compas', short: 'Le cercle', level: 'CM1', prereq: ['G1'] },
     {
       main(tier) {
-        const t = pick(tier === 1 ? ['voc', 'r2d', 'd2r'] : tier === 2 ? ['r2d', 'd2r', 'voc', 'compas'] : ['d2rDec', 'compas', 'boite', 'voc']);
-        if (t === 'voc') {
-          const kind = pick(['rayon', 'diametre', 'corde']);
-          const nm = { rayon: 'un rayon', diametre: 'un diamètre', corde: 'ni l’un ni l’autre' };
-          return ML.qc(ML.fp('G5', t, kind, Math.random().toFixed(2)), 'Le segment rouge est…', nm[kind], Object.values(nm), kind === 'rayon' ? 'Il va du centre O jusqu’au cercle : c’est un rayon.' : kind === 'diametre' ? 'Il traverse le cercle en passant par le centre : c’est un diamètre.' : 'Il relie deux points du cercle sans passer par le centre : ce n’est ni un rayon ni un diamètre.', 'Le segment passe-t-il par le centre O ?', { visual: circSVG(kind) });
-        }
-        if (t === 'r2d') {
-          const r = R(2, tier === 1 ? 10 : 45);
-          return ML.qn(ML.fp('G5', t, r), `Un cercle a un rayon de ${r} cm. Quel est son diamètre ?`, 2 * r, `Diamètre = 2 × rayon = ${2 * r} cm.`, 'Le diamètre, c’est deux rayons bout à bout.', { unit: 'cm' });
-        }
-        if (t === 'd2r') {
-          const r = R(2, tier === 1 ? 10 : 45);
-          return ML.qn(ML.fp('G5', t, r), `Un cercle a un diamètre de ${2 * r} cm. Quel est son rayon ?`, r, `Rayon = diamètre ÷ 2 = ${r} cm.`, 'Le rayon, c’est la moitié du diamètre.', { unit: 'cm', diagnose: (x) => (A.num(x) === 4 * r ? { key: 'sens', msg: 'Le rayon est plus petit que le diamètre : on divise par 2.' } : null) });
-        }
-        if (t === 'd2rDec') {
-          const d = R(3, 30) * 2 + 1;
-          return ML.qn(ML.fp('G5', t, d), `Un cercle a un diamètre de ${d} cm. Quel est son rayon ?`, d / 2, `${d} ÷ 2 = ${f(d / 2)} cm.`, 'La moitié d’un nombre impair se termine par ,5.', { unit: 'cm' });
-        }
+        const t = pick(tier === 1 ? ['compas', 'ou'] : tier === 2 ? ['compas', 'place', 'ou', 'vf'] : ['place', 'vf', 'deux']);
+        const [O, P, Q] = letters(3);
         if (t === 'compas') {
-          const r = R(2, 15),
-            [O, P] = letters(2);
-          return ML.qn(ML.fp('G5', t, r, O, P), `On trace le cercle de centre ${O} avec un écartement de compas de ${r} cm. ${P} est un point du cercle. Combien mesure ${O}${P} ?`, r, `Tous les points du cercle sont à ${r} cm du centre : ${O}${P} = ${r} cm.`, 'L’écartement du compas, c’est le rayon.', { unit: 'cm' });
+          const r = R(2, 15);
+          return ML.qn(ML.fp('G5', t, r, O, P), `On trace le cercle de centre ${O} avec un écartement de compas de ${r} cm. ${P} est un point du cercle. Combien mesure ${O}${P} ?`, r, `Tous les points du cercle sont à ${r} cm du centre : ${O}${P} = ${r} cm.`, 'L’écartement du compas, c’est la distance du centre à chaque point du cercle.', { unit: 'cm' });
         }
-        const k = R(2, 6),
-          r = R(2, 9);
-        return ML.qn(ML.fp('G5', t, k, r), `On aligne ${k} pièces rondes de ${r} cm de rayon, côte à côte, dans une boîte juste assez longue. Quelle est la longueur de la boîte ?`, 2 * r * k, `Chaque pièce occupe son diamètre, ${2 * r} cm : ${k} × ${2 * r} = ${2 * r * k} cm.`, 'Quelle place prend une pièce ? Son diamètre.', { unit: 'cm' });
+        if (t === 'ou') {
+          const k = R(0, 2), kk = [pick([0.4, 0.5, 0.6]), 1, 1.27][k], ang = R(0, 23) * 15, W = ['à l’intérieur du cercle', 'sur le cercle', 'à l’extérieur du cercle'];
+          return ML.qc(ML.fp('G5', t, kk, ang), 'Où se trouve le point A ?', W[k], W, k === 1 ? 'Il est sur la ligne : c’est un point du cercle.' : k === 0 ? 'Il est plus près du centre O que la ligne.' : 'Il est plus loin du centre O que la ligne.', 'Le cercle, c’est la ligne.', { visual: circSVG(kk, ang) });
+        }
+        if (t === 'place') {
+          const r = R(3, 12), k = R(0, 2), d = k === 1 ? r : k === 0 ? R(1, r - 1) : R(r + 1, r + 6), W = ['à l’intérieur du cercle', 'sur le cercle', 'à l’extérieur du cercle'];
+          return ML.qc(ML.fp('G5', t, r, d), `On trace le cercle de centre ${O} avec un écartement de compas de ${r} cm. Le point ${P} est à ${d} cm de ${O}. Où est ${P} ?`, W[k], W, `Les points du cercle sont tous à ${r} cm de ${O}. ${P} est à ${d} cm : il est ${W[k]}.`, `Compare ${d} cm et ${r} cm.`);
+        }
+        if (t === 'deux') {
+          const r = R(2, 20);
+          return ML.qn(ML.fp('G5', t, r, O), `Le point ${O} est le centre d’un cercle tracé avec un écartement de compas de ${r} cm. ${P} et ${Q} sont sur le cercle. Combien font ${O}${P} + ${O}${Q} ?`, 2 * r, `${O}${P} = ${r} cm et ${O}${Q} = ${r} cm : ${r} + ${r} = ${2 * r} cm.`, 'Tous les points du cercle sont à la même distance du centre.', { unit: 'cm' });
+        }
+        const [k, truth, why] = pick([
+          ['Tous les points d’un cercle sont à la même distance du centre.', true, 'C’est ce qui fait un cercle.'],
+          ['Le centre est un point du cercle.', false, 'Le cercle, c’est la ligne. Le centre est au milieu, pas dessus.'],
+          ['Pour tracer un cercle, on plante la pointe du compas au centre.', true, 'La mine tourne autour.'],
+          ['Si on écarte plus le compas, le cercle est plus petit.', false, 'Plus le compas est écarté, plus le cercle est grand.'],
+          ['Un cercle a des côtés.', false, 'C’est une ligne courbe : il n’a ni côté ni sommet.'],
+          ['Avec le compas, on peut reporter une longueur.', true, 'On garde le même écartement et on le déplace.'],
+          ['Le disque, c’est tout l’intérieur du cercle, avec le bord.', true, 'Le cercle est la ligne, le disque est la surface.'],
+        ]);
+        return ML.vf(ML.fp('G5', t, k), k, truth, `${truth ? 'Vrai' : 'Faux'}. ${why}`, 'Pense à la façon dont on trace un cercle au compas.');
       },
       defi() {
-        const c = R(4, 30),
-          t = pick(['carre', 'bande']);
-        if (t === 'carre') return ML.qn(ML.fp('G5d', t, c), `Quel est le rayon du plus grand cercle qu’on peut tracer à l’intérieur d’un carré de ${c} cm de côté ?`, c / 2, `Son diamètre est égal au côté du carré, ${c} cm : rayon ${f(c / 2)} cm.`, 'Le cercle touche les 4 côtés.', { unit: 'cm' });
-        const r = R(2, 8),
-          k = R(2, 5);
-        return ML.qn(ML.fp('G5d', t, r, k), `Dans une boîte carrée, on range ${k * k} billes de ${r} cm de rayon, en ${k} rangées de ${k}, bien serrées. Quel est le côté de la boîte ?`, 2 * r * k, `Chaque rangée fait ${k} diamètres : ${k} × ${2 * r} = ${2 * r * k} cm.`, 'Une rangée = combien de diamètres ?', { unit: 'cm' });
+        const r = R(3, 12), [O, P, Q] = letters(3);
+        const c = R(2, 2 * r - 1);
+        return ML.qn(ML.fp('G5d', r, c), `${P} et ${Q} sont sur le cercle de centre ${O}, tracé avec un écartement de compas de ${r} cm. ${P}${Q} mesure ${c} cm. Quel est le périmètre du triangle ${O}${P}${Q} ?`, 2 * r + c, `${O}${P} = ${O}${Q} = ${r} cm. ${r} + ${r} + ${c} = ${2 * r + c} cm.`, `Combien mesurent ${O}${P} et ${O}${Q} ?`, { unit: 'cm' });
       },
     },
     ML.lesson(
-      [['Le compas', 'Pour tracer un cercle parfait, on utilise un compas : la pointe reste au centre, la mine tourne autour.'], ['La roue', 'Le moyeu d’une roue est au centre ; les rayons du vélo vont du centre jusqu’à la jante !']],
-      [['Le centre', 'Tous les points du cercle sont à la même distance du centre.'], ['Le rayon', 'Un rayon relie le centre à un point du cercle. C’est l’écartement du compas.', circSVG('rayon')], ['Le diamètre', 'Un diamètre traverse le cercle en passant par le centre. Diamètre = 2 × rayon.', circSVG('diametre')]],
-      'Si tu fais le tour d’un cercle avec une ficelle, tu trouves un peu plus de 3 fois son diamètre : exactement 3,14159… fois. Ce nombre, appelé pi, a des chiffres qui ne s’arrêtent jamais.'
+      [['Le compas', 'Pour tracer un cercle parfait, on utilise un compas : la pointe reste au centre, la mine tourne autour.'], ['Le jeu de la corde', 'Attache une corde à un piquet et tourne en la gardant bien tendue : tes pas dessinent un cercle !']],
+      [['Même distance', 'Tous les points du cercle sont à la même distance du centre.', circSVG(1, -30, true)], ['L’écartement', 'La distance entre la pointe et la mine du compas, c’est la distance du centre au cercle. Plus on écarte, plus le cercle est grand.'], ['Cercle ou disque ?', 'Le cercle est la ligne. Le disque est toute la surface à l’intérieur, avec le bord.']],
+      'Les jardiniers tracent leurs massifs ronds sans compas : un piquet au centre, une ficelle tendue, et on tourne autour !'
     )
   );
 
@@ -363,11 +363,9 @@
         return ML.qn(ML.fp('G6', t, a, b), `Un triangle isocèle a un périmètre de ${2 * a + b} cm et une base de ${b} cm. Combien mesure chacun des deux côtés égaux ?`, a, `${2 * a + b} − ${b} = ${2 * a}, puis ${2 * a} ÷ 2 = ${a} cm.`, 'Enlève la base, puis partage en deux.', { unit: 'cm' });
       },
       defi() {
-        const x = R(20, 100),
-          y = R(10, 150 - x);
-        if (Math.random() < 0.5) return ML.qn(ML.fp('G6d', x, y), `Dans un triangle, la somme des 3 angles fait toujours 180°. Deux angles mesurent ${x}° et ${y}°. Combien mesure le troisième ?`, 180 - x - y, `180 − ${x} − ${y} = ${180 - x - y}°.`, 'Ajoute les deux angles connus et retire-les de 180.', { unit: '°' });
-        const a = R(10, 80);
-        return ML.qn(ML.fp('G6d2', a), `Dans un triangle rectangle, un angle aigu mesure ${a}°. Combien mesure l’autre angle aigu ? (La somme des 3 angles fait 180°.)`, 90 - a, `180 − 90 − ${a} = ${90 - a}°.`, 'N’oublie pas l’angle droit : 90°.', { unit: '°' });
+        const b = R(3, 20), k = R(2, 5), n = pick([2, 3]);
+        if (Math.random() < 0.5) return ML.qn(ML.fp('G6d', b, n), `Un triangle isocèle a une base de ${b} cm. Chacun des deux côtés égaux est ${n} fois plus long que la base. Quel est son périmètre ?`, b * (2 * n + 1), `Côtés égaux : ${n} × ${b} = ${n * b} cm. Périmètre : ${n * b} + ${n * b} + ${b} = ${b * (2 * n + 1)} cm.`, 'Calcule d’abord la longueur d’un côté égal.', { unit: 'cm' });
+        return ML.qn(ML.fp('G6d2', b, k), `Avec un fil de ${3 * b * k} cm, on forme ${k} triangles équilatéraux identiques, sans reste. Combien mesure un côté ?`, b, `${3 * b * k} ÷ ${k} = ${3 * b} cm par triangle, puis ${3 * b} ÷ 3 = ${b} cm.`, 'Partage d’abord le fil entre les triangles.', { unit: 'cm' });
       },
     },
     ML.lesson(
@@ -562,17 +560,17 @@
           const [prog, right] = pick([
             [`Trace un segment [${P}${Q}] de ${a} cm. En ${P} et en ${Q}, trace des perpendiculaires. Place ${S} et ${T} à ${a} cm de ${Q} et de ${P}, du même côté. Relie ${S} et ${T}.`, 'un carré'],
             [`Trace un segment [${P}${Q}] de ${a} cm. En ${P} et en ${Q}, trace des perpendiculaires. Place ${S} et ${T} à ${b} cm de ${Q} et de ${P}, du même côté. Relie ${S} et ${T}.`, 'un rectangle'],
-            [`Trace un segment [${P}${Q}] de ${a} cm. Trace les cercles de centre ${P} et de centre ${Q}, de rayon ${a} cm. Ils se coupent en ${S}. Relie ${P}, ${Q} et ${S}.`, 'un triangle équilatéral'],
+            [`Trace un segment [${P}${Q}] de ${a} cm. Règle ton compas sur ${a} cm et trace les cercles de centre ${P} et de centre ${Q}. Ils se coupent en ${S}. Relie ${P}, ${Q} et ${S}.`, 'un triangle équilatéral'],
             [`Place un point ${P}. Règle ton compas sur ${a} cm et trace le cercle de centre ${P}.`, 'un cercle'],
-            [`Trace un segment [${P}${Q}] de ${a} cm. Trace le cercle de centre ${P} de rayon ${b} cm. Place ${S} sur ce cercle, puis relie ${P}, ${Q} et ${S}.`, 'un triangle'],
+            [`Trace un segment [${P}${Q}] de ${a} cm. Règle ton compas sur ${b} cm et trace le cercle de centre ${P}. Place ${S} sur ce cercle, puis relie ${P}, ${Q} et ${S}.`, 'un triangle'],
           ]);
           return ML.qc(ML.fp('G10', t, prog), `Quelle figure obtiens-tu ? ${prog}`, right, ['un carré', 'un rectangle', 'un triangle équilatéral', 'un cercle', 'un triangle'].filter((x) => x !== right).sort(() => Math.random() - 0.5), `On obtient ${right}.`, 'Fais le dessin à main levée en suivant chaque étape.');
         }
         if (t === 'longueur') {
           const L = R(2, 12),
             k = pick(['diam', 'rayonM', 'carre']);
-          if (k === 'diam') return ML.qn(ML.fp('G10', t, k, L), `Trace un segment [${P}${Q}] de ${2 * L} cm et place son milieu ${S}. Trace le cercle de centre ${S} qui passe par ${P}. Quel est son rayon ?`, L, `${S} est le milieu : ${S}${P} = ${2 * L} ÷ 2 = ${L} cm, c’est le rayon.`, 'Le rayon, c’est la distance du centre à un point du cercle.', { unit: 'cm' });
-          if (k === 'rayonM') return ML.qn(ML.fp('G10', t, k, L), `Trace un cercle de centre ${P} et de rayon ${L} cm. Trace un diamètre [${Q}${S}]. Combien mesure ${Q}${S} ?`, 2 * L, `Un diamètre fait deux rayons : ${2 * L} cm.`, 'Diamètre = 2 × rayon.', { unit: 'cm' });
+          if (k === 'diam') return ML.qn(ML.fp('G10', t, k, L), `Trace un segment [${P}${Q}] de ${2 * L} cm et place son milieu ${S}. Trace le cercle de centre ${S} qui passe par ${P}. Quel est l’écartement du compas ?`, L, `${S} est le milieu : ${S}${P} = ${2 * L} ÷ 2 = ${L} cm, c’est l’écartement du compas.`, 'L’écartement du compas, c’est la distance du centre à un point du cercle.', { unit: 'cm' });
+          if (k === 'rayonM') return ML.qn(ML.fp('G10', t, k, L), `Règle ton compas sur ${L} cm et trace un cercle de centre ${P}. Trace un segment [${Q}${S}] qui passe par ${P}, avec ${Q} et ${S} sur le cercle. Combien mesure ${Q}${S} ?`, 2 * L, `${P}${Q} = ${L} cm et ${P}${S} = ${L} cm : ${Q}${S} = ${2 * L} cm.`, `Combien mesure ${P}${Q} ? Et ${P}${S} ?`, { unit: 'cm' });
           return ML.qn(ML.fp('G10', t, k, L), `Trace un carré de ${L} cm de côté. Combien de centimètres de trait as-tu tracé en tout ?`, 4 * L, `4 côtés de ${L} cm : ${4 * L} cm.`, 'C’est le périmètre du carré.', { unit: 'cm' });
         }
         const L = R(4, 14),
@@ -592,7 +590,7 @@
         const two = Math.abs(a - b) < L && L < a + b,
           one = L === a + b;
         const right = two ? 'en deux points' : one ? 'en un seul point' : 'ils ne se coupent pas';
-        return ML.qc(ML.fp('G10', t, L, a, b), `Trace [${P}${Q}] de ${L} cm, puis le cercle de centre ${P} de rayon ${a} cm et le cercle de centre ${Q} de rayon ${b} cm. Les deux cercles se coupent…`, right, ['en deux points', 'en un seul point', 'ils ne se coupent pas'], `Les rayons font ${a} + ${b} = ${a + b} cm, à comparer avec ${L} cm. ${two ? 'C’est plus que l’écart : ils se chevauchent.' : one ? 'C’est exactement l’écart : ils se touchent en un point.' : 'C’est moins que l’écart : ils ne se touchent pas.'}`, 'Additionne les deux rayons et compare avec la distance entre les centres.');
+        return ML.qc(ML.fp('G10', t, L, a, b), `Trace [${P}${Q}] de ${L} cm, puis le cercle de centre ${P} (compas ouvert à ${a} cm) et le cercle de centre ${Q} (compas ouvert à ${b} cm). Les deux cercles se coupent…`, right, ['en deux points', 'en un seul point', 'ils ne se coupent pas'], `Les deux écartements font ${a} + ${b} = ${a + b} cm, à comparer avec ${L} cm. ${two ? 'C’est plus que l’écart : ils se chevauchent.' : one ? 'C’est exactement l’écart : ils se touchent en un point.' : 'C’est moins que l’écart : ils ne se touchent pas.'}`, 'Additionne les deux écartements et compare avec la distance entre les centres.');
       },
       defi() {
         const c = R(2, 9),
@@ -602,7 +600,7 @@
     },
     ML.lesson(
       [['La recette', 'Un programme de construction, c’est comme une recette : on suit les étapes dans l’ordre, sans en sauter.'], ['L’architecte', 'Les architectes donnent des instructions précises pour que tout le monde construise la même maison.']],
-      [['Lire une étape', 'Chaque phrase est une étape. Fais un dessin à main levée avant de tracer pour de vrai.'], ['Les mots importants', '« Perpendiculaire » : équerre. « Cercle de centre O, de rayon 3 cm » : compas écarté de 3 cm, pointe sur O.'], ['Vérifier', 'À la fin, vérifie les longueurs à la règle et les angles droits à l’équerre.']],
+      [['Lire une étape', 'Chaque phrase est une étape. Fais un dessin à main levée avant de tracer pour de vrai.'], ['Les mots importants', '« Perpendiculaire » : équerre. « Cercle de centre O » : la pointe du compas se place sur O, écarté de la longueur demandée.'], ['Vérifier', 'À la fin, vérifie les longueurs à la règle et les angles droits à l’équerre.']],
       'Avec seulement une règle sans graduation et un compas, les Grecs anciens savaient construire un carré, un hexagone et même un pentagone régulier. Mais ils n’ont jamais réussi à partager un angle en trois : on sait aujourd’hui que c’est impossible !'
     )
   );

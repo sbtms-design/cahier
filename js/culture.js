@@ -23,7 +23,7 @@
     { code: 'CH5', domain: 'H', title: 'Le Moyen Âge : châteaux, chevaliers et rois', short: 'Le Moyen Âge', level: 'CM1', prereq: ['CH4'] },
     { code: 'CS3', domain: 'S', title: 'Le Soleil, la Terre et les planètes', short: 'Le système solaire', level: 'CM1', prereq: [] },
     { code: 'CA1', domain: 'D', title: 'Monuments et chefs-d’œuvre du monde', short: 'Monuments et œuvres', level: 'CM1', prereq: [] },
-    { code: 'CH6', domain: 'H', title: 'Des rois à la République : la Révolution française', short: 'La Révolution', level: 'CM2', prereq: ['CH5'] },
+    { code: 'CH6', domain: 'H', title: 'Des rois à la République : la Révolution française', short: 'La Révolution', level: 'CM1', prereq: ['CH5'] },
     { code: 'CA2', domain: 'D', title: 'Grandes inventions et inventeurs', short: 'Les inventions', level: 'CM2', prereq: ['CH1'] },
   ];
   // Le reste du programme (aperçu sur la carte, débloqué par vagues).

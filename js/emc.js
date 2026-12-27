@@ -14,8 +14,8 @@
     { code: 'MC2', domain: 'V', title: 'Les symboles de la République', short: 'Les symboles', level: 'CE2', prereq: [] },
     { code: 'MC3', domain: 'R', title: 'Piéton et cycliste : les panneaux et la sécurité', short: 'Sécurité routière', level: 'CE2', prereq: [] },
     { code: 'MC4', domain: 'V', title: 'Les droits de l’enfant et l’égalité', short: 'Droits de l’enfant', level: 'CM1', prereq: ['MC1'] },
-    { code: 'MC5', domain: 'C', title: 'La commune, le maire et les services publics', short: 'La commune', level: 'CM1', prereq: ['MC2'] },
-    { code: 'MC6', domain: 'C', title: 'La démocratie : voter, faire la loi', short: 'La démocratie', level: 'CM2', prereq: ['MC5'] },
+    { code: 'MC5', domain: 'C', title: 'La commune, le maire et les services publics', short: 'La commune', level: 'CE2', prereq: ['MC2'] },
+    { code: 'MC6', domain: 'C', title: 'La démocratie : voter, faire la loi', short: 'La démocratie', level: 'CM1', prereq: ['MC5'] },
     { code: 'MC7', domain: 'R', title: 'Internet et les écrans : bien se protéger', short: 'Citoyen numérique', level: 'CM2', prereq: ['MC1'] },
     { code: 'MC8', domain: 'V', title: 'La France, l’Europe et le monde', short: 'Europe et monde', level: 'CM2', prereq: ['MC2'] },
   ];

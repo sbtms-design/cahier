@@ -2663,7 +2663,7 @@
     const p = P();
     const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
     const maxD = Math.max(60, ...days.map((d) => p.days[d] || 0));
-    const errs = Object.values(p.errors).sort((a, b) => b.n - a.n).slice(0, 6);
+    const errs = Object.values(p.errors).filter((e) => A.notion(e.code)).sort((a, b) => b.n - a.n).slice(0, 6);
     const odd = ALLN().filter((n) => {
       const st = p.stats[n.code];
       return st && st.ok + st.ko >= 15 && st.ko / (st.ok + st.ko) > 0.5;

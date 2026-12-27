@@ -524,7 +524,7 @@
     return `${ML.f(a)} × ${u} = ${ML.f(a * u)} ; ${ML.f(a)} × ${d}0 = ${ML.f(a * d * 10)} (on décale d’un rang). ${ML.f(a * u)} + ${ML.f(a * d * 10)} = ${ML.f(a * b)}.`;
   };
   ML.add(
-    { code: 'C7', domain: 'C', title: 'Multiplication posée (1 puis 2 chiffres)', short: 'Multiplication posée', level: 'CM1', prereq: ['C5', 'C2'] },
+    { code: 'C7', domain: 'C', title: 'Multiplication posée (1 puis 2 chiffres)', short: 'Multiplication posée', level: 'CE2', prereq: ['C5', 'C2'] },
     {
       main(tier) {
         const a = tier === 1 ? R(12, 99) : tier === 2 ? R(102, 999) : R(23, 999);
@@ -590,7 +590,7 @@
     )
   );
 
-  // C9, C10 : division posée
+  // C9 : division posée (le diviseur à 2 chiffres est au programme de 6e)
   const divGen = (code, dmin, dmax, tiers) => ({
     main(tier) {
       const d = R(dmin, dmax);
@@ -619,16 +619,6 @@
       'La « potence », cette façon de poser la division en France, n’est pas la même partout : en Angleterre ou aux États-Unis, on écrit le quotient au-dessus du nombre. Le calcul, lui, est le même !'
     )
   );
-  ML.add(
-    { code: 'C10', domain: 'C', title: 'Division posée, diviseur à 2 chiffres', short: 'Division par 2 chiffres', level: 'CM2', prereq: ['C9'] },
-    divGen('C10', 11, 49, [[2, 9], [10, 60], [61, 400]]),
-    ML.lesson(
-      [['Le voyage scolaire', '736 € de bus à partager entre 23 élèves. Combien chacun ?'], ['La récolte', '1 000 pommes en cagettes de 24 : combien de cagettes pleines ?']],
-      [['Estimer', 'Pour 736 ÷ 23, on arrondit : 23, c’est environ 20. Dans 73, 20 va environ 3 fois.'], ['Essayer et corriger', '23 × 3 = 69 ≤ 73, il reste 4. On abaisse le 6 : 46 ÷ 23 = 2. Quotient 32, reste 0.'], ['Le reste', 'Le reste est toujours plus petit que le diviseur. Sinon, le quotient était trop petit.']],
-      'Faire la table du diviseur avant de commencer (23, 46, 69, 92…) évite beaucoup d’essais. C’est l’astuce des champions de la division.'
-    )
-  );
-
   // C11 : ordre de grandeur
   ML.add(
     { code: 'C11', domain: 'C', title: 'Estimer un ordre de grandeur', short: 'Ordre de grandeur', level: 'CM1', prereq: ['C6'] },
@@ -712,7 +702,7 @@
     F: [],
     M: [],
     G: [],
-    P: ['Échelles'],
+    P: [],
     A: [],
   };
 })(typeof window !== 'undefined' ? window : globalThis);

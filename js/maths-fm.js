@@ -38,7 +38,7 @@
       main(tier) {
         const d = tier === 1 ? pick([2, 3, 4]) : pick([2, 3, 4, 5, 6, 8, 10]);
         const n = tier === 1 ? 1 : R(1, d - 1);
-        const t = pick(tier === 1 ? ['dessin', 'mot', 'part'] : tier === 2 ? ['dessin', 'part', 'mot'] : ['part', 'compare', 'dessin', 'reste']);
+        const t = pick(tier === 1 ? ['dessin', 'mot', 'egal', 'compare'] : tier === 2 ? ['dessin', 'egal', 'mot', 'compare'] : ['egal', 'compare', 'dessin', 'reste']);
         const NAMES = { 2: 'demi', 3: 'tiers', 4: 'quart', 5: 'cinquième', 6: 'sixième', 8: 'huitième', 10: 'dixième' };
         if (t === 'dessin') {
           const vis = A.chance(0.5) ? bar(n, d) : pie(n, d);
@@ -48,10 +48,9 @@
           const right = fr(1, d);
           return ML.qc(ML.fp('F1', t, d), `Comment écrit-on « un ${NAMES[d]} » ?`, right, [fr(d, 1), fr(1, d + 1), fr(2, d)], `Un ${NAMES[d]}, c’est une part quand on coupe en ${d} : ${right}.`, 'Le nombre du bas dit en combien de parts on coupe.');
         }
-        if (t === 'part') {
-          const k = R(2, tier === 1 ? 6 : 12);
-          const tot = d * k;
-          return ML.qn(ML.fp('F1', t, n, d, tot), `Combien font ${n === 1 ? `un ${NAMES[d]}` : fr(n, d)} de ${tot} ?`, n * k, `${tot} ÷ ${d} = ${k}${n > 1 ? `, puis ${k} × ${n} = ${n * k}` : ''}.`, `Partage ${tot} en ${d}, puis prends ${n} part${n > 1 ? 's' : ''}.`, { diagnose: (r) => (num(r) === tot * d || num(r) === tot / n ? { key: 'sens-fraction', msg: `Une fraction de ${tot}, c’est plus petit que ${tot} : on partage d’abord en ${d}.` } : null) });
+        if (t === 'egal') {
+          const [a, b, c, e] = pick([[1, 2, 2, 4], [1, 2, 3, 6], [1, 2, 4, 8], [1, 2, 5, 10], [1, 3, 2, 6], [1, 4, 2, 8], [1, 5, 2, 10], [3, 4, 6, 8], [2, 3, 4, 6], [2, 5, 4, 10], [3, 5, 6, 10], [4, 5, 8, 10], [1, 3, 3, 9], [2, 3, 6, 9], [1, 3, 4, 12], [1, 4, 3, 12], [1, 6, 2, 12], [2, 3, 8, 12], [3, 4, 9, 12], [5, 6, 10, 12], [1, 2, 6, 12]]);
+          return ML.qn(ML.fp('F1', t, a, b, e), `Complète : ${fr(a, b)} = ?/${e}`, c, `On coupe chaque part en ${e / b} : il y a ${e / b} fois plus de parts, mais elles sont ${e / b} fois plus petites. ${fr(a, b)} = ${fr(c, e)}.`, `Combien de parts de 1/${e} faut-il pour faire 1/${b} ?`, { visual: bar(a, b) });
         }
         if (t === 'compare') {
           const a = R(2, 5),
@@ -70,7 +69,7 @@
     },
     ML.lesson(
       [['La pizza', 'On coupe une pizza en 4 parts égales et tu en manges une. Quelle part de la pizza as-tu mangée ?', ML.dummy || pie(1, 4)], ['Le partage juste', 'Partager une tablette de chocolat en parts égales, c’est le début des fractions.', bar(1, 3)]],
-      [['Les parts égales', 'Pour une fraction, les parts doivent être égales. On a coupé en 4 : chaque part est un quart, on écrit 1/4.', pie(1, 4)], ['Le haut et le bas', 'En bas (le dénominateur) : en combien de parts on a coupé. En haut (le numérateur) : combien de parts on prend. 3/4 = 3 parts sur 4.', pie(3, 4)], ['Une fraction d’un nombre', 'Un quart de 12 : on partage 12 en 4, ça fait 3.']],
+      [['Les parts égales', 'Pour une fraction, les parts doivent être égales. On a coupé en 4 : chaque part est un quart, on écrit 1/4.', pie(1, 4)], ['Le haut et le bas', 'En bas (le dénominateur) : en combien de parts on a coupé. En haut (le numérateur) : combien de parts on prend. 3/4 = 3 parts sur 4.', pie(3, 4)], ['Des fractions égales', 'Une moitié de pizza, c’est autant que deux quarts : 1/2 = 2/4. Les parts sont plus petites, mais il y en a plus.', pie(2, 4)]],
       'Les Égyptiens de l’Antiquité n’utilisaient presque que des fractions avec un 1 en haut (1/2, 1/3, 1/4…). Pour écrire 3/4, ils écrivaient 1/2 + 1/4 !'
     )
   );
@@ -364,55 +363,26 @@
 
   /* ===================== F9 : fraction d'une quantité ===================== */
   ML.add(
-    { code: 'F9', domain: 'F', title: 'Fraction d’une quantité', short: 'Fraction d’une quantité', level: 'CM2', prereq: ['F2', 'C8'] },
+    { code: 'F9', domain: 'F', title: 'Fraction d’une quantité', short: 'Fraction d’une quantité', level: 'CM1', prereq: ['F2', 'C8'] },
     {
       main(tier) {
-        const d = pick(tier === 1 ? [2, 3, 4] : [3, 4, 5, 6, 8, 10]);
-        const n = tier === 1 ? R(1, d - 1) : tier === 2 ? R(1, d - 1) : R(d + 1, 2 * d);
-        const k = R(2, tier === 1 ? 6 : 15);
+        const d = pick(tier === 1 ? [2, 3, 4] : tier === 2 ? [3, 4, 5, 6, 8, 10] : [6, 7, 8, 9, 10, 12]);
+        const k = R(2, tier === 1 ? 10 : tier === 2 ? 15 : 25);
         const q = d * k;
-        const ctx = pick([['de la classe sont des filles. La classe a', 'élèves', 'filles'], ['du trajet est fait. Le trajet fait', 'km', 'km faits'], ['des billes sont rouges. Il y a', 'billes', 'billes rouges']]);
-        const text = tier === 3 ? `Combien font ${fr(n, d)} de ${q} ?` : A.chance(0.5) ? `${fr(n, d)} ${ctx[0]} ${q} ${ctx[1]}. Combien de ${ctx[2]} ?` : `Combien font ${fr(n, d)} de ${q} ?`;
-        return ML.qn(ML.fp('F9', n, d, q), text, n * k, `${q} ÷ ${d} = ${k}, puis ${k} × ${n} = ${n * k}.`, `Partage d’abord ${q} en ${d}, puis multiplie par ${n}.`, { diagnose: (r) => (num(r) === k ? { key: 'oubli-numerateur', msg: `${q} ÷ ${d} = ${k}, c’est un seul ${d === 2 ? 'demi' : 'morceau'}. Il en faut ${n} : multiplie par ${n}.` } : null) });
+        const [a, u, b] = pick([['de la classe porte des lunettes. La classe a', 'élèves', 'd’élèves portent des lunettes'], ['du trajet est fait. Le trajet fait', 'km', 'de kilomètres sont faits'], ['des billes est rouge. Il y a', 'billes', 'de billes sont rouges']]);
+        const text = tier > 1 && q <= 30 && A.chance(0.5) ? `${fr(1, d)} ${a} ${q} ${u}. Combien ${b} ?` : pick([`Combien font ${fr(1, d)} de ${q} ?`, `Combien font ${fr(1, d)} de ${q} billes ?`, `Combien de mètres font ${fr(1, d)} de ${q} mètres ?`]);
+        return ML.qn(ML.fp('F9', d, q), text, k, `${fr(1, d)}, c’est une part quand on partage en ${d} : ${q} ÷ ${d} = ${k}.`, `Partage ${q} en ${d} parts égales.`, { diagnose: (r) => (num(r) === q * d ? { key: 'sens-fraction', msg: `Une part de ${q}, c’est plus petit que ${q} : il faut partager, pas multiplier.` } : null) });
       },
       defi() {
-        const d = pick([3, 4, 5]),
-          n = R(1, d - 1),
-          k = R(3, 12);
-        const part = n * k,
-          tot = d * k;
-        return ML.qn(ML.fp('F9d', n, d, k), `${fr(n, d)} d’un nombre valent ${part}. Quel est ce nombre ?`, tot, `${fr(1, d)} vaut ${part} ÷ ${n} = ${k}, donc le nombre entier vaut ${k} × ${d} = ${tot}.`, `Cherche d’abord ce que vaut ${fr(1, d)}.`);
+        const d = R(3, 12),
+          k = R(3, 15);
+        return ML.qn(ML.fp('F9d', d, k), `${fr(1, d)} d’un nombre vaut ${k}. Quel est ce nombre ?`, d * k, `Une part vaut ${k} et il y a ${d} parts : ${d} × ${k} = ${d * k}.`, 'Si une part vaut ce nombre, combien valent toutes les parts ensemble ?');
       },
     },
     ML.lesson(
-      [['Le gâteau d’anniversaire', '24 parts de gâteau. Les 3/4 ont été mangés. Combien de parts ?'], ['La collection', 'Tu as 30 cartes, dont 2/5 sont rares. Combien de cartes rares ?']],
-      [['Deux étapes', 'Pour 3/4 de 24 : on partage 24 en 4 (= 6), puis on prend 3 parts : 3 × 6 = 18.'], ['Le schéma', 'Dessine une barre de 24 coupée en 4 morceaux de 6. Colorie-en 3.', ''], ['Plus que l’entier', '5/4 de 24 : 24 ÷ 4 = 6, puis 5 × 6 = 30. C’est plus que 24, normal : 5/4 > 1.']],
+      [['Le gâteau d’anniversaire', '24 parts de gâteau. Un quart a été mangé. Combien de parts ?'], ['La collection', 'Tu as 30 cartes, dont un cinquième sont rares. Combien de cartes rares ?']],
+      [['Partager', 'Un quart de 24 : on partage 24 en 4 parts égales. 24 ÷ 4 = 6.'], ['Le schéma', 'Dessine une barre de 24 coupée en 4 morceaux de 6. Un quart, c’est un seul morceau.', bar(1, 4)], ['Avec des mesures', 'Un quart de 100 mètres, c’est 25 mètres. Un tiers de 12 billes, c’est 4 billes.']],
       'Les cuisiniers utilisent sans cesse des fractions : « 3/4 de litre de lait », « 1/2 sachet de levure ». Pour faire une recette pour moitié moins de personnes, il faut prendre la moitié de chaque fraction !'
-    )
-  );
-
-  /* ===================== F10 : pourcentages simples ===================== */
-  ML.add(
-    { code: 'F10', domain: 'F', title: 'Pourcentages simples', short: 'Pourcentages', level: 'CM2', prereq: ['F9'] },
-    {
-      main(tier) {
-        const p = pick(tier === 1 ? [50, 10, 100] : tier === 2 ? [25, 50, 10, 75, 20] : [30, 15, 5, 40, 60, 35]);
-        const base = tier === 1 ? R(2, 30) * 10 : R(2, 40) * 20;
-        const v = rd((p * base) / 100);
-        if (!Number.isInteger(v) && tier < 3) return this.main(tier);
-        const ctx = A.chance(0.5) ? `Un jeu coûte ${base} €. Il y a ${p} % de réduction. De combien d’euros est la réduction ?` : `Combien font ${p} % de ${base} ?`;
-        const how = { 50: 'la moitié', 25: 'le quart', 10: 'le dixième', 75: 'les trois quarts', 100: 'le tout', 20: 'le cinquième' }[p];
-        return ML.qn(ML.fp('F10', p, base), ctx, v, `${p} % de ${base}, c’est ${p}/100 de ${base}${how ? `, donc ${how}` : ''} : ${f(v)}.`, p === 10 ? '10 %, c’est diviser par 10.' : `${p} % = ${p}/100. Tu peux calculer 10 % puis l’adapter.`, { unit: ctx.includes('€') ? '€' : '', diagnose: (r) => (num(r) === base - v ? { key: 'prix-final', msg: 'Tu as calculé le nouveau prix ; la question demande le montant de la réduction.' } : null) });
-      },
-      defi() {
-        const base = R(2, 20) * 20;
-        return ML.qn(ML.fp('F10d', base), `Un vélo coûte ${base} €. Son prix baisse de 10 %, puis le nouveau prix baisse encore de 10 %. Quel est le prix final ?`, rd(base * 0.81), `${base} − 10 % = ${f(rd(base * 0.9))} ; puis − 10 % de ${f(rd(base * 0.9))} = ${f(rd(base * 0.81))} €. Ce n’est pas la même chose que − 20 % (${f(rd(base * 0.8))} €) !`, 'La deuxième réduction se calcule sur le nouveau prix.', { unit: '€' });
-      },
-    },
-    ML.lesson(
-      [['Les soldes', '« − 50 % sur tout le magasin ! » Qu’est-ce que ça veut dire ?'], ['La batterie', 'Ta tablette affiche 25 % de batterie. Quelle part reste-t-il ?']],
-      [['Pour cent', '« Pour cent » veut dire « sur 100 ». 30 % = 30/100.'], ['Les pourcentages faciles', '50 % = la moitié. 25 % = le quart. 10 % = le dixième. 100 % = le tout.'], ['Calculer', '30 % de 80 : 10 % de 80 = 8, donc 30 % = 3 × 8 = 24.']],
-      'Le symbole % vient d’une abréviation italienne, « per cento », écrite « p cento » puis « p 0/0 » par les marchands. À force d’être griffonnée, elle est devenue %.'
     )
   );
 
