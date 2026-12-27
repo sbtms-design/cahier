@@ -2778,9 +2778,10 @@
   function lienPanneau(p) {
     if (!LN) return '';
     const l = (p.liens || []).filter((x) => x.lui || x.coupe);
-    return `<section class="panel" id="lien"><h2>Jouer à deux</h2>
-      ${l.length ? `<ul class="liens">${l.map((x) => `<li><span><b>${esc(x.lui || 'Ce joueur')}</b>${x.coupe ? 'Le lien a été coupé depuis l’autre tablette.' : `Relié. ${esc(p.name)} s’appelle « ${esc(x.n)} » pour lui.`}</span><button class="btn sm ghost danger" data-act="lcoupe" data-arg="${x.k}">${x.coupe ? 'Retirer' : 'Couper le lien'}</button></li>`).join('')}</ul>` : `<p>Reliez ${esc(p.name)} à un autre joueur, sur une autre tablette. Chacun verra la maison de l’autre sur l’île, pourra la visiter et y laisser un mot ou un cadeau.</p>`}
-      ${l.some((x) => !x.coupe) ? '' : '<button class="btn" data-act="lien">Relier un joueur</button>'}
+    return `<section class="panel" id="lien"><h2>Jouer ensemble</h2>
+      ${l.length ? `<ul class="liens">${l.map((x) => `<li><span><b>${esc(x.lui || 'Ce joueur')}</b>${x.coupe ? 'Le lien a été coupé depuis l’autre tablette.' : `Relié. ${esc(p.name)} s’y appelle « ${esc(p.pseudo || x.n)} ».`}</span><button class="btn sm ghost danger" data-act="lcoupe" data-arg="${x.k}">${x.coupe ? 'Retirer' : 'Couper le lien'}</button></li>`).join('')}</ul>` : `<p>Reliez ${esc(p.name)} à un autre joueur, sur une autre tablette ou un téléphone. Chacun verra la maison de l’autre sur l’île, pourra la visiter et y laisser un mot ou un cadeau.</p>`}
+      ${LN.actifs(p).length >= LN.MAX ? `<p>${LN.MAX} joueurs reliés, c’est le maximum.</p>` : `<button class="btn" data-act="lien">Relier un ${l.some((x) => !x.coupe) ? 'autre ' : ''}joueur</button>`}
+      ${l.some((x) => !x.coupe) ? '<p class="small">Pour jouer à trois, reliez chaque joueur aux deux autres, un QR code à la fois.</p>' : ''}
       <p class="small">Partagés en ligne : un pseudo, l’allure du personnage, la maison, les mots tout prêts et les cadeaux. Jamais le prénom, ni les résultats.</p></section>`;
   }
   const pseudoDe = (p) => p.pseudo || '';
@@ -2800,9 +2801,9 @@
     const p = P();
     app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp">
       <section class="panel">${lienChamp(p)}</section>
-      ${lienCode ? `<section class="panel"><h2>Code reçu</h2><p>Le code de l’autre tablette est prêt.</p><button class="btn big" data-act="lcode" data-arg="${lienCode}">Relier ${esc(p.name)}</button></section>` : `<div class="grid2">
-        <section class="panel"><h2>Première tablette</h2><p>Elle affiche un QR code.</p><button class="btn" data-act="lqr">Afficher le QR code</button></section>
-        <section class="panel"><h2>Deuxième tablette</h2><p>Elle scanne le QR code de la première.</p><button class="btn" data-act="lscan">Scanner le QR code</button>
+      ${lienCode ? `<section class="panel"><h2>Code reçu</h2><p>Le code de l’autre appareil est prêt.</p><button class="btn big" data-act="lcode" data-arg="${lienCode}">Relier ${esc(p.name)}</button></section>` : `<div class="grid2">
+        <section class="panel"><h2>Premier appareil</h2><p>Il affiche un QR code.</p><button class="btn" data-act="lqr">Afficher le QR code</button></section>
+        <section class="panel"><h2>Deuxième appareil</h2><p>Il scanne le QR code du premier.</p><button class="btn" data-act="lscan">Scanner le QR code</button>
         <label class="fld">Ou tapez le code affiché à côté du QR<input id="lcd" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="ABCD 2345"></label><button class="btn ghost sm" data-act="lcode">Valider le code</button></section></div>`}
     </main>`;
   }
@@ -2845,7 +2846,7 @@
         l = p.liens.find((x) => x.k === c.k);
       save();
       if (screen.fn !== scrLien) return;
-      app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp"><section class="panel lienqr"><div class="qr">${svg}</div><div><h2>À scanner avec l’autre tablette</h2><ol><li>Sur l’autre tablette, ouvrez l’Espace parents du joueur.</li><li>Touchez « Relier un joueur », puis « Scanner le QR code ».</li></ol><p>Ou tapez ce code :</p><p class="lcode">${c.code.slice(0, 4)} ${c.code.slice(4)}</p><p class="small">Valable 10 minutes, une seule fois. Gardez cet écran ouvert.</p></div></section></main>`;
+      app.innerHTML = `${topbar('Relier un joueur', 'lretour')}<main class="lienp"><section class="panel lienqr"><div class="qr">${svg}</div><div><h2>À scanner avec l’autre appareil</h2><ol><li>Sur l’autre appareil, ouvrez l’Espace parents du joueur.</li><li>Touchez « Relier un joueur », puis « Scanner le QR code ».</li></ol><p>Ou tapez ce code :</p><p class="lcode">${c.code.slice(0, 4)} ${c.code.slice(4)}</p><p class="small">Valable 10 minutes, une seule fois. Gardez cet écran ouvert.</p></div></section></main>`;
       lienVeille = setInterval(async () => {
         if (screen.fn !== scrLien || !$('.lienqr')) return lienArret();
         if (await LN.arrive(l).catch(() => null)) if ($('.lienqr')) lienFait(l);

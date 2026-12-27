@@ -128,13 +128,24 @@
   }
 
   /* ---------- pendant le jeu ---------- */
-  // ouvre la liaison du joueur ; quand(quoi, donnée) prévient le jeu : maison, etat, courrier, lieu, coupe
+  // un lien par paire de joueurs : à trois, chacun est relié aux deux autres. MAX : une connexion ouverte par lien
+  const MAX = 4;
+  const actifs = (p) => liens(p).filter((x) => !x.coupe && x.lui);
   function ouvre(p, garde) {
-    const l = BASE && liens(p).find((x) => !x.coupe && x.lui);
-    if (!l) {
-      if (BASE) menage(p).catch(() => {});
+    if (!BASE) return null;
+    const ls = actifs(p).slice(0, MAX);
+    if (!ls.length) {
+      menage(p).catch(() => {});
       return null;
     }
+    // le même pseudo pour tous : c'est à lui que deux visiteurs reconnaissent la maison où ils se croisent
+    if (p.pseudo) for (const l of ls) l.n = p.pseudo;
+    const liste = ls.map((l) => ouvreUn(l, garde));
+    menage(p).then(garde, () => {});
+    return { liste, ferme: () => liste.forEach((v) => v.ferme()) };
+  }
+  // ouvre un lien ; quand(quoi, donnée) prévient le jeu : maison, etat, courrier, lieu, coupe
+  function ouvreUn(l, garde) {
     const lui = autre(l.j),
       R = `l/${l.k}`,
       c0 = lisCache(l.k) || {};
@@ -300,9 +311,9 @@
       document.removeEventListener('visibilitychange', voir);
       removeEventListener('pagehide', parti);
     }
-    menage(p).then(garde, () => {});
     setTimeout(suivre, 1500);
     return {
+      id: empreinte(l.k),
       get nom() {
         return l.lui || '';
       },
@@ -387,5 +398,5 @@
     }
     return stop;
   }
-  g.Lien = { on: !!BASE, creer, arrive, regarde, rejoindre, couper, menage, ouvre, qr, scanne, codeDans };
+  g.Lien = { on: !!BASE, creer, arrive, regarde, rejoindre, couper, menage, ouvre, actifs, MAX, qr, scanne, codeDans };
 })(window);
