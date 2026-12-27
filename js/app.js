@@ -2282,6 +2282,7 @@
       name: p.name,
       age: A.levelIndex(p.cls) < 2 ? '6-7' : p.cls,
       test: p.preset === 'test',
+      farces: p.set.farces !== false,
       load: () => (p.ile ? JSON.parse(JSON.stringify(p.ile)) : null),
       save: (d) => {
         p.ile = d;
@@ -2782,6 +2783,7 @@
       ${l.length ? `<ul class="liens">${l.map((x) => `<li><span><b>${esc(x.lui || 'Ce joueur')}</b>${x.coupe ? 'Le lien a été coupé depuis l’autre tablette.' : `Relié. ${esc(p.name)} s’y appelle « ${esc(p.pseudo || x.n)} ».`}</span><button class="btn sm ghost danger" data-act="lcoupe" data-arg="${x.k}">${x.coupe ? 'Retirer' : 'Couper le lien'}</button></li>`).join('')}</ul>` : `<p>Reliez ${esc(p.name)} à un autre joueur, sur une autre tablette ou un téléphone. Chacun verra la maison de l’autre sur l’île, pourra la visiter et y laisser un mot ou un cadeau.</p>`}
       ${LN.actifs(p).length >= LN.MAX ? `<p>${LN.MAX} joueurs reliés, c’est le maximum.</p>` : `<button class="btn" data-act="lien">Relier un ${l.some((x) => !x.coupe) ? 'autre ' : ''}joueur</button>`}
       ${l.some((x) => !x.coupe) ? '<p class="small">Pour jouer à trois, reliez chaque joueur aux deux autres, un QR code à la fois.</p>' : ''}
+      ${l.length ? `<h3>Farces entre voisins</h3><p>${p.set.farces === false ? `${esc(p.name)} ne reçoit pas de farces et n’en fait pas.` : `Les voisins peuvent jouer des tours à ${esc(p.name)} : crottes de chien, poubelles, tag à dessins, canards. Rien n’est abîmé et tout se nettoie en moins d’une minute.`}</p><button class="btn sm ghost" data-act="lfarces">${p.set.farces === false ? 'Autoriser les farces' : 'Pas de farces'}</button>` : ''}
       <p class="small">Partagés en ligne : un pseudo, l’allure du personnage, la maison, les mots tout prêts et les cadeaux. Jamais le prénom, ni les résultats.</p></section>`;
   }
   const pseudoDe = (p) => p.pseudo || '';
@@ -2812,6 +2814,13 @@
     lienArret();
     lienCode = null;
     go(scrParent);
+  };
+  ACT.lfarces = () => {
+    const p = P();
+    p.set.farces = p.set.farces === false;
+    save();
+    $('#lien').outerHTML = lienPanneau(p);
+    toast(p.set.farces ? 'Farces autorisées' : `Pas de farces pour ${p.name}`);
   };
   ACT.lcoupe = (k, b) => {
     const p = P(),
