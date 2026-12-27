@@ -151,23 +151,22 @@
   /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
   // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
   const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
-  /* ===== Compteur par matière : 3 étoiles par notion de la classe de l'enfant ; celles des autres classes sont en bonus ===== */
-  // coupes à 25, 50, 75 et 100 % des étoiles de la classe ; une coupe gagnée le reste (profil.coupes, par classe)
+  /* ===== Compteur par matière : toutes les étoiles comptent, et l'objectif est le même pour tous (3 étoiles par notion de CE2) ===== */
+  // coupes à 25, 50, 75 et 100 % de l'objectif ; une coupe gagnée le reste (profil.coupes, « CLASSE:matière »)
   const COUPES = ['bronze', 'argent', 'or', 'diamant'];
   const clsIdx = () => Math.max(A.levelIndex('CE2'), A.levelIndex(P().cls)); // les notions commencent au CE2
   const etoiles = (n) => Math.max(0, (P().notions[n.code] || {}).stars || 0);
   const compte = (sub) => {
     const p = P(),
-      li = clsIdx(),
-      dans = sub.notions.filter((n) => A.levelIndex(n.level) === li),
-      m = dans.length * 3,
-      s = dans.reduce((t, n) => t + etoiles(n), 0),
+      m = sub.notions.filter((n) => n.level === 'CE2').length * 3,
+      tout = sub.notions.reduce((t, n) => t + etoiles(n), 0),
       seuils = [1, 2, 3, 4].map((k) => Math.ceil((m * k) / 4)),
-      cle = A.LEVELS[li] + ':' + sub.id,
-      vu = m ? seuils.filter((x) => s >= x).length : 0;
+      vu = m ? seuils.filter((x) => tout >= x).length : 0;
     p.coupes = p.coupes || {};
-    if (vu > (p.coupes[cle] || 0)) p.coupes[cle] = vu;
-    return { s, m, bonus: sub.notions.filter((n) => A.levelIndex(n.level) !== li).reduce((t, n) => t + etoiles(n), 0), seuils, niv: p.coupes[cle] || 0 };
+    const eu = Math.max(0, ...A.LEVELS.map((l) => p.coupes[l + ':' + sub.id] || 0));
+    if (vu > eu) p.coupes[A.LEVELS[clsIdx()] + ':' + sub.id] = vu;
+    // s : étoiles jusqu'à l'objectif ; plus : celles gagnées au-delà
+    return { s: Math.min(tout, m), m, plus: Math.max(0, tout - m), seuils, niv: Math.max(vu, eu) };
   };
   // une notion bloque : pas encore d'étoile, et deux tests ratés ou des essais depuis plus d'une semaine
   const bloque = (n) => {
@@ -2274,21 +2273,19 @@
       // le livre, onglet « Ce que je sais » : compteur, coupes, révisions et étoiles les plus proches, par matière
       savoir: () =>
         SCHOOL().map((s) => {
-          const f = (n, a) => ({ c: n.code, t: n.short, e: etoiles(n), a, b: A.levelIndex(n.level) !== clsIdx() }),
-            // d'abord les notions de sa classe, qui comptent pour les coupes
-            ici = (l) => l.sort((a, b) => (A.levelIndex(b.level) === clsIdx()) - (A.levelIndex(a.level) === clsIdx())),
+          const f = (n, a) => ({ c: n.code, t: n.short, e: etoiles(n), a }),
             de = (...st) => s.notions.filter((n) => st.includes(stateOf(n))),
             due = de('review').sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1)),
             acquis = de('mastered'),
             presque = acquis.filter((n) => etoiles(n) < 3).sort((a, b) => etoiles(b) - etoiles(a)),
             cours = de('progress'),
-            neufs = de('new').filter((n) => A.levelIndex(n.level) <= clsIdx());
+            neufs = de('new').filter((n) => A.levelIndex(n.level) <= clsIdx()).sort((a, b) => A.levelIndex(b.level) - A.levelIndex(a.level)); // d'abord celles de sa classe
           return {
             id: s.id,
             name: s.name,
             ...compte(s),
             due: due.map((n) => ({ ...f(n, 'review'), j: NS(n.code).next })),
-            prox: ici([...presque, ...cours, ...neufs]).slice(0, 3).map((n) => f(n, NS(n.code).lesson || etoiles(n) ? 'test' : 'lesson')),
+            prox: [...presque, ...cours, ...neufs].slice(0, 3).map((n) => f(n, NS(n.code).lesson || etoiles(n) ? 'test' : 'lesson')),
             forts: acquis.filter((n) => etoiles(n) >= 3).map((n) => f(n)),
             presque: presque.map((n) => f(n)),
             cours: cours.map((n) => f(n)),
@@ -2652,12 +2649,12 @@
   // le tableau de bord : étoiles gagnées sur étoiles possibles, à réviser, ce qui bloque, matière par matière
   function bilanHTML() {
     const L = SCHOOL().map((sub) => ({ sub, ...compte(sub), due: sub.notions.filter((n) => stateOf(n) === 'review').length, ko: sub.notions.filter(bloque) }));
-    const T = L.reduce((t, x) => ({ s: t.s + x.s, m: t.m + x.m, due: t.due + x.due, ko: t.ko.concat(x.ko.map((n) => [x.sub, n])) }), { s: 0, m: 0, due: 0, ko: [] });
+    const T = L.reduce((t, x) => ({ s: t.s + x.s, m: t.m + x.m, plus: t.plus + x.plus, due: t.due + x.due, ko: t.ko.concat(x.ko.map((n) => [x.sub, n])) }), { s: 0, m: 0, plus: 0, due: 0, ko: [] });
     const err = (c) => Object.values(P().errors).filter((e) => e.code === c).sort((a, b) => b.n - a.n)[0];
-    return `<section class="btiles"><div><b>${T.s}<small> / ${T.m}</small></b><span>étoiles</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
+    return `<section class="btiles"><div><b>${T.s}<small> / ${T.m}</small></b><span>étoiles${T.plus ? ` (+${T.plus} au-delà)` : ''}</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
       <section class="panel bilan"><h2>Étoiles par matière</h2><div class="bl bh" aria-hidden="true"><span>Matière</span><span></span><span>Étoiles</span><span>À réviser</span><span>Bloque</span></div>
-      ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.bonus ? `<p class="small">En plus : ${plur(x.bonus, 'étoile')} dans les notions des autres classes.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
-      <p class="small">Touchez une matière pour voir ses notions. Le total compte 3 étoiles par notion de ${A.LEVELS[clsIdx()]}, la classe de ${esc(P().name)}. Les étoiles des autres classes sont en bonus.</p></section>
+      ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s + x.plus}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.plus ? `<p class="small">Objectif atteint, et ${plur(x.plus, 'étoile')} de plus.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
+      <p class="small">Touchez une matière pour voir ses notions. Toutes les étoiles comptent, quelle que soit la classe de la notion. L’objectif est le même pour chaque enfant.</p></section>
       ${T.ko.length ? `<section class="panel"><h2>Ce qui bloque</h2><ul class="errs">${T.ko.slice(0, 8).map(([sub, n]) => { const e = err(n.code), s = NS(n.code), k = s.tests - s.passes; return `<li><b>${esc(n.short)}</b> (${esc(sub.name)}) : ${plur(k, 'test')} raté${k > 1 ? 's' : ''}${e ? `. Erreur fréquente : ${esc(e.msg)}` : ''}</li>`; }).join('')}</ul></section>` : ''}`;
   }
   const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
