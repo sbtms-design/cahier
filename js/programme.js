@@ -1,4 +1,4 @@
-/* Notions ajoutées pour suivre les programmes de l'Éducation nationale (rentrée 2026) : calculs avec des fractions (CE2, CM1, CM2), accord du participe passé avec le COD, écrire un récit, mélanges, puberté. À la fin, chaque matière est rangée par classe. */
+/* Notions ajoutées pour suivre les programmes de l'Éducation nationale (rentrée 2026) : calculs avec des fractions (CE2, CM1, CM2), accord du participe passé avec le COD, écrire un récit, mélanges. À la fin, chaque matière est rangée par classe. */
 (function (g) {
   const A = g.A;
   const { R, pick, shuffle, num } = A;
@@ -188,10 +188,9 @@
     H('Pour aller plus loin', 'Prends une vraie feuille et invente ton récit en quatre phrases, une par étape. Lis-le ensuite à quelqu’un !')
   );
 
-  /* ===================== Sciences : mélanges, puberté ===================== */
+  /* ===================== Sciences : mélanges ===================== */
   addTo('sciences', [
     { code: 'ST17', domain: 'M', title: 'Les mélanges : les reconnaître, les séparer', short: 'Les mélanges', level: 'CM1', prereq: ['ST2'] },
-    { code: 'ST18', domain: 'V', title: 'Grandir : la croissance et la puberté', short: 'Grandir, la puberté', level: 'CM1', prereq: [] },
   ]);
   const MEL = { 'homogène (on ne voit qu’une seule chose)': ['de l’eau salée bien remuée', 'de l’eau sucrée bien remuée', 'du sirop mélangé à de l’eau', 'du thé sans feuilles'], 'hétérogène (on distingue plusieurs choses)': ['de l’eau avec du sable', 'de l’eau avec de l’huile', 'une salade de fruits', 'de l’eau boueuse', 'du sable avec des cailloux', 'de la soupe avec des vermicelles'] };
   const melQ = () => sortQ('ST17', 'mel', MEL, (it) => `${cap(it)} : quel type de mélange est-ce ?`, (it, c) => `${cap(it)} : mélange ${c}.`, 'Peux-tu voir à l’œil nu les différentes choses mélangées ?', { keepOrder: true });
@@ -221,35 +220,6 @@
       H('Séparer', 'Tamiser : trier des solides selon leur taille. Décanter : laisser reposer pour que le lourd tombe au fond. Filtrer : retenir les petits grains avec un filtre.'),
     ],
     H('Pour aller plus loin', 'Essaie avec un adulte : un verre d’eau, du sel, du sable, de l’huile. Quels mélanges sont homogènes ?')
-  );
-
-  const PUB = { 'plutôt chez les garçons': ['les épaules s’élargissent', 'la voix devient beaucoup plus grave', 'la barbe commence à pousser'], 'plutôt chez les filles': ['les seins se développent', 'les hanches s’élargissent'], 'chez les filles et les garçons': ['on grandit très vite', 'des poils poussent sous les bras', 'on transpire davantage', 'des boutons peuvent apparaître sur le visage'] };
-  const pubQ = () => sortQ('ST18', 'pub', PUB, (it) => `À la puberté, ${it}. Chez qui ?`, (it, c) => `À la puberté, ${it} : c’est un changement que l’on observe ${c}.`, 'Certains changements arrivent chez tout le monde.', { keepOrder: true });
-  const tailleQ = () => {
-    const a = R(120, 135), d = [R(5, 6), R(5, 7), R(8, 10)], who = pick(ML.PRENOMS), t = [a, a + d[0], a + d[0] + d[1], a + d[0] + d[1] + d[2]], k = R(0, 2);
-    return ML.qn(fp('ST18', 't', who, a, d.join(), k), `${who} mesure ${t[0]} cm à 9 ans, ${t[1]} cm à 10 ans, ${t[2]} cm à 11 ans et ${t[3]} cm à 12 ans. De combien de centimètres grandit ${who} entre ${9 + k} et ${10 + k} ans ?`, d[k], `${t[k + 1]} − ${t[k]} = ${d[k]} cm.${k === 2 ? ' La croissance accélère : c’est souvent le signe de la puberté.' : ''}`, 'Soustrais les deux tailles.', { unit: 'cm' });
-  };
-  const ST18 = [
-    ['Qu’est-ce que la puberté ?', 'la période où le corps d’un enfant devient peu à peu un corps d’adulte', ['une maladie', 'un sport', 'la naissance d’un bébé'], 'C’est normal et cela arrive à tout le monde.'],
-    ['La puberté commence-t-elle au même âge pour tout le monde ?', 'non, chacun a son propre rythme', ['oui, le jour des 10 ans', 'oui, à l’entrée au collège', 'oui, en même temps que ses copains'], 'Elle commence le plus souvent entre 8 et 13 ans chez les filles, entre 9 et 14 ans chez les garçons.'],
-    ['Que devient la taille au moment de la puberté ?', 'elle augmente plus vite qu’avant', ['elle diminue', 'elle ne change plus', 'elle change chaque nuit de 10 cm'], 'On parle de poussée de croissance. La masse du corps augmente aussi.'],
-    ['Un camarade grandit plus tard que les autres. Que peut-on en penser ?', 'c’est normal, chacun grandit à son rythme', ['il est malade', 'il ne grandira jamais', 'il ne mange que des bonbons'], 'On ne se moque jamais du corps des autres : chacun est différent.'],
-    ['Qu’est-ce que la mue de la voix ?', 'la voix devient plus grave', ['on perd la voix pour toujours', 'on change de langue', 'on chante plus fort'], 'Elle est très nette chez les garçons, plus discrète chez les filles.'],
-    ['À qui peut-on parler de ses questions sur la puberté ?', 'à un adulte de confiance : parent, médecin, infirmière scolaire', ['à personne, c’est interdit', 'à un inconnu sur Internet', 'seulement à son chien'], 'Toutes les questions sont permises. Un adulte de confiance peut y répondre.'],
-    ['Pourquoi faut-il se laver davantage à la puberté ?', 'parce qu’on transpire plus', ['parce que la peau change de couleur', 'pour grandir plus vite', 'pour arrêter la puberté'], 'La transpiration change et peut sentir plus fort. Une douche chaque jour suffit.'],
-    ['Qu’est-ce qui aide le corps à bien grandir ?', 'bien dormir, bien manger, bouger', ['regarder des écrans la nuit', 'sauter le petit déjeuner', 'rester assis toute la journée'], 'Le corps grandit surtout pendant le sommeil.'],
-    ['Que montre une courbe de croissance ?', 'comment la taille ou la masse change avec l’âge', ['la température de la journée', 'les notes de l’école', 'la vitesse d’une voiture'], 'Le médecin la remplit dans le carnet de santé.'],
-  ];
-  A.GEN.ST18 = factGen('ST18', ST18, [[2, pubQ], [2, tailleQ]], 6);
-  L('ST18',
-    [H('Tes vêtements rétrécissent ?', 'Non, c’est toi qui grandis ! Et bientôt, tu grandiras encore plus vite.'), H('Le corps change', 'Un jour, la voix, la taille et la silhouette changent. Que se passe-t-il ?')],
-    [
-      H('La puberté', 'C’est la période où le corps d’un enfant devient peu à peu un corps d’adulte. C’est normal et cela arrive à tout le monde.'),
-      H('Ce qui change', 'Chez tout le monde : on grandit vite, des poils poussent, on transpire plus. Chez les garçons : les épaules s’élargissent, la voix devient grave. Chez les filles : les seins se développent, les hanches s’élargissent.'),
-      H('Chacun son rythme', 'Elle commence souvent entre 8 et 13 ans chez les filles, entre 9 et 14 ans chez les garçons. Être en avance ou en retard sur ses copains n’est pas un problème.'),
-      H('Suivre sa croissance', 'Dans ton carnet de santé, une courbe montre ta taille à chaque âge. Quand la courbe monte plus vite, c’est la poussée de croissance.'),
-    ],
-    H('Pour aller plus loin', 'Demande à regarder ta courbe dans ton carnet de santé : de combien de centimètres as-tu grandi depuis l’année dernière ?')
   );
 
   /* ===================== Rangement : dans chaque matière, les notions suivent l'ordre des classes ===================== */
