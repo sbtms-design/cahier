@@ -6,7 +6,8 @@
    l/<clé>/v/j   { a|b: { p, l, m, t } }     pseudo, allure, version de la maison, dernière présence
    l/<clé>/v/m   { a|b: { id: {g,v,t} } }    courrier reçu : mot, cadeau, sonnette
    l/<clé>/v/d   { a|b: 'x,y,z,…' }          où est le joueur, quand les deux jouent en même temps
-   l/<clé>/h     { a|b: '…' }                la maison */
+   l/<clé>/h     { a|b: '…' }                la maison
+   l/<clé>/e     { a|b: '…' }                la partie en cours (course, coffre) ; lu à la demande, seulement pendant une partie */
 (function (g) {
   const URL0 = 'https://ile-du-phare-default-rtdb.europe-west1.firebasedatabase.app'; // une adresse, pas un secret : les règles de la base ferment tout le reste
   let test = null;
@@ -266,7 +267,7 @@
     coeur = setInterval(battre, 30000);
     const parti = () => {
       if (!prete || l.coupe) return;
-      for (const x of [`${R}/v/d/${l.j}`, `${R}/v/j/${l.j}/t`]) fetch(adr(x), { method: 'DELETE', keepalive: true }).catch(() => {});
+      for (const x of [`${R}/v/d/${l.j}`, `${R}/v/j/${l.j}/t`, `${R}/e/${l.j}`]) fetch(adr(x), { method: 'DELETE', keepalive: true }).catch(() => {});
     };
     const voir = () => {
       if (document.hidden) {
@@ -327,6 +328,24 @@
       removeEventListener('pagehide', parti);
     }
     setTimeout(suivre, 1500);
+    // une seule écriture à la fois : sur une connexion lente, seule la dernière valeur compte
+    const dernier = (c) => {
+      let enVol = false,
+        suite;
+      const va = (t) => {
+        if (enVol) return void (suite = [t]);
+        enVol = true;
+        fetch(adr(c) + (SUITE ? '&' : '?') + 'print=silent', { method: t ? 'PUT' : 'DELETE', body: t ? JSON.stringify(t) : undefined, signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+          .catch(() => {})
+          .then(() => {
+            enVol = false;
+            const s = suite;
+            suite = null;
+            if (s) va(s[0]);
+          });
+      };
+      return va;
+    };
     return {
       id: empreinte(l.k),
       get nom() {
@@ -342,7 +361,14 @@
       publie,
       envoie: (genre, val) => appel('PUT', `${R}/v/m/${lui}/${Date.now().toString(36)}${hasard(4, 'abcdefgh')}`, { g: genre, v: String(val), t: MAINTENANT }).then(() => true),
       lu: (i) => appel('DELETE', `${R}/v/m/${l.j}/${i}`).catch(() => {}),
-      lieu: (t) => fetch(adr(`${R}/v/d/${l.j}`) + (SUITE ? '&' : '?') + 'print=silent', { method: t ? 'PUT' : 'DELETE', body: t ? JSON.stringify(t) : undefined }).catch(() => {}),
+      lieu: dernier(`${R}/v/d/${l.j}`),
+      // la partie en cours : la mienne, écrite ; la sienne, lue à la demande
+      partie: dernier(`${R}/e/${l.j}`),
+      saPartie: () => appel('GET', `${R}/e/${lui}`),
+      heure: () => Date.now() + ecart,
+      get moi() {
+        return l.n || '';
+      },
       ferme: () => ferme(false),
     };
   }
