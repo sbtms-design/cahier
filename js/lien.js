@@ -342,7 +342,7 @@
       publie,
       envoie: (genre, val) => appel('PUT', `${R}/v/m/${lui}/${Date.now().toString(36)}${hasard(4, 'abcdefgh')}`, { g: genre, v: String(val), t: MAINTENANT }).then(() => true),
       lu: (i) => appel('DELETE', `${R}/v/m/${l.j}/${i}`).catch(() => {}),
-      lieu: (t) => fetch(adr(`${R}/v/d/${l.j}`), { method: t ? 'PUT' : 'DELETE', body: t ? JSON.stringify(t) : undefined }).catch(() => {}),
+      lieu: (t) => fetch(adr(`${R}/v/d/${l.j}`) + (SUITE ? '&' : '?') + 'print=silent', { method: t ? 'PUT' : 'DELETE', body: t ? JSON.stringify(t) : undefined }).catch(() => {}),
       ferme: () => ferme(false),
     };
   }
