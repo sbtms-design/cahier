@@ -151,6 +151,29 @@
   /* ===== Multiplicateur de pièces : les étoiles gagnées font monter un palier qui ne redescend jamais ===== */
   // paliers de plus en plus espacés (+10, +10, +10, +15, +20, +25… étoiles) jusqu'à ×10
   const MULT = [{ m: 1, at: 0 }, { m: 1.5, at: 10 }, { m: 2, at: 20 }, { m: 3, at: 30 }, { m: 4, at: 45 }, { m: 5, at: 65 }, { m: 6, at: 90 }, { m: 7, at: 120 }, { m: 8, at: 155 }, { m: 9, at: 195 }, { m: 10, at: 240 }];
+  /* ===== Compteur par matière : 3 étoiles par notion, jusqu'à la classe de l'enfant ; au-dessus, c'est du bonus ===== */
+  // coupes à 25, 50, 75 et 100 % des étoiles de la classe ; une coupe gagnée le reste (profil.coupes, par classe)
+  const COUPES = ['bronze', 'argent', 'or', 'diamant'];
+  const clsIdx = () => Math.max(A.levelIndex('CE2'), A.levelIndex(P().cls)); // les notions commencent au CE2
+  const etoiles = (n) => Math.max(0, (P().notions[n.code] || {}).stars || 0);
+  const compte = (sub) => {
+    const p = P(),
+      li = clsIdx(),
+      dans = sub.notions.filter((n) => A.levelIndex(n.level) <= li),
+      m = dans.length * 3,
+      s = dans.reduce((t, n) => t + etoiles(n), 0),
+      seuils = [1, 2, 3, 4].map((k) => Math.ceil((m * k) / 4)),
+      cle = A.LEVELS[li] + ':' + sub.id,
+      vu = m ? seuils.filter((x) => s >= x).length : 0;
+    p.coupes = p.coupes || {};
+    if (vu > (p.coupes[cle] || 0)) p.coupes[cle] = vu;
+    return { s, m, bonus: sub.notions.filter((n) => A.levelIndex(n.level) > li).reduce((t, n) => t + etoiles(n), 0), seuils, niv: p.coupes[cle] || 0 };
+  };
+  // une notion bloque : pas encore d'étoile, et deux tests ratés ou des essais depuis plus d'une semaine
+  const bloque = (n) => {
+    const s = P().notions[n.code];
+    return !!s && !(s.stars > 0) && ((s.tests || 0) - (s.passes || 0) >= 2 || !!(s.firstFail && daysBetween(s.firstFail, today()) >= 7));
+  };
   const starTotal = () => Object.entries(P().notions).reduce((t, [c, n]) => t + (isSpec(c) ? 0 : Math.max(0, n.stars || 0)), 0);
   const multLvl = () => {
     const p = P();
@@ -1239,10 +1262,16 @@
   function applyStars(code, newStars) {
     const s = NS(code);
     if (newStars > s.stars) {
+      const sub = subjOf(code),
+        avant = sub.spec ? null : compte(sub);
       P().starLog.push({ d: today(), n: newStars - s.stars, c: code });
       s.stars = newStars;
       multLvl();
       ilStars(s);
+      if (avant) {
+        const ap = compte(sub);
+        if (ap.niv > avant.niv) P().coupeUp = { m: sub.name, niv: ap.niv };
+      }
     }
   }
   let lastReviewLine = '';
@@ -1425,6 +1454,7 @@
     go(scrResult);
   }
 
+  const COUPE = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M6 3h12v2h3.500v3c0 2.600-1.900 4.300-4.300 4.600A5.500 5.500 0 0 1 13.300 15v2.500H16V21H8v-3.500h2.700V15a5.500 5.500 0 0 1-3.900-2.400C4.400 12.300 2.500 10.600 2.500 8V5H6zm0 4H4.500v1c0 1.100.6 1.900 1.600 2.300zm12 0v3.300c1-.4 1.500-1.200 1.500-2.300V7z"/></svg>';
   let R0 = null;
   function scrResult() {
     const r = R0,
@@ -1447,6 +1477,12 @@
       multUpHTML = `<div class="multup"><span class="mult big">${fmtM(m)}</span><div><b>Nouveau multiplicateur : ${fmtM(m)} !</b><p>Tu as ${starTotal()} étoiles. Maintenant, tes pièces comptent ${m === 1.5 ? 'une fois et demie' : m === 2 ? 'double' : m === 3 ? 'triple' : m === 4 ? 'quadruple' : m + ' fois plus'}.</p></div></div>`;
       delete p.multUp;
       if (p.set.fx === 'anime') setTimeout(confetti, 400);
+      save();
+    }
+    if (p.coupeUp) {
+      const c = p.coupeUp;
+      multUpHTML += `<div class="multup"><span class="coupe c${c.niv}">${COUPE}</span><div><b>Coupe ${c.niv === 3 ? 'd’or' : c.niv === 2 ? 'd’argent' : 'de ' + COUPES[c.niv - 1]} en ${esc(c.m)} !</b><p>Retrouve tes coupes dans ton livre, sur L’Île du Phare.</p></div></div>`;
+      delete p.coupeUp;
       save();
     }
     let btns = '';
@@ -2235,12 +2271,50 @@
         const vus = ns.filter((n) => NS(n.code).lesson && !is(n, 'review') && !is(n, 'locked'));
         return { due: codes(due), vus: codes(vus.filter((n) => NS(n.code).stars < 3)), forts: codes(vus.filter((n) => NS(n.code).stars >= 3)), neufs: codes(ns.filter((n) => is(n, 'new') && A.levelIndex(n.level) <= A.levelIndex(p.cls))) };
       },
-      school: (id) => {
+      // le livre, onglet « Ce que je sais » : compteur, coupes, révisions et étoiles les plus proches, par matière
+      savoir: () =>
+        SCHOOL().map((s) => {
+          const f = (n, a) => ({ c: n.code, t: n.short, e: etoiles(n), a }),
+            de = (...st) => s.notions.filter((n) => st.includes(stateOf(n))),
+            due = de('review').sort((a, b) => (NS(a.code).next < NS(b.code).next ? -1 : 1)),
+            acquis = de('mastered'),
+            presque = acquis.filter((n) => etoiles(n) < 3).sort((a, b) => etoiles(b) - etoiles(a)),
+            cours = de('progress'),
+            neufs = de('new').filter((n) => A.levelIndex(n.level) <= clsIdx());
+          return {
+            id: s.id,
+            name: s.name,
+            ...compte(s),
+            due: due.map((n) => ({ ...f(n, 'review'), j: NS(n.code).next })),
+            prox: [...presque.map((n) => f(n, 'test')), ...cours.map((n) => f(n, NS(n.code).lesson ? 'test' : 'lesson')), ...neufs.map((n) => f(n, 'lesson'))].slice(0, 3),
+            forts: acquis.filter((n) => etoiles(n) >= 3).map((n) => f(n)),
+            presque: presque.map((n) => f(n)),
+            cours: cours.map((n) => f(n)),
+          };
+        }),
+      // une question de l'île compte aussi dans le suivi ; trois bonnes réponses de suite sur une notion à réviser valent une révision
+      note: (code, ok) => {
+        const n = code && A.notion(code);
+        if (!n) return;
+        const st = (p.stats[code] = p.stats[code] || { ok: 0, ko: 0 });
+        ok ? st.ok++ : st.ko++;
+        if (stateOf(n) === 'review') {
+          const s = NS(code);
+          s.ileR = ok ? (s.ileR || 0) + 1 : 0;
+          if (s.ileR >= 3) {
+            s.ileR = 0;
+            reviewResult(code, true);
+          }
+        }
+        save();
+      },
+      school: (id, code, mode) => {
         IL.school = true;
         IL.got = [];
         IL.el.classList.add('off');
         document.body.classList.remove('ilon');
-        go(scrMap, id);
+        if (code && ['review', 'test', 'lesson'].includes(mode)) ACT[mode](code);
+        else go(scrMap, id);
       },
     };
     const voisin = LN ? LN.ouvre(p, save) : null;
@@ -2561,39 +2635,46 @@
     }
     scrGate();
   };
+  const plur = (n, t) => `${n} ${t}${n > 1 ? 's' : ''}`;
+  // toutes les notions d'une matière : celles commencées, puis les autres repliées
+  function notionsHTML(sub) {
+    const row = (n) => {
+      const s = NS(n.code);
+      return `<tr><td>${esc(n.short)}</td><td>${s.stars}</td><td>${s.passes} / ${s.tests - s.passes}</td><td>${TIER[s.tier]}</td><td>${s.next && s.stars ? A.frDate(s.next) : '—'}</td></tr>`;
+    };
+    const head = '<table class="stack"><thead><tr><th>Notion</th><th>Étoiles</th><th>Tests réussis / ratés</th><th>Palier</th><th>Révision</th></tr></thead><tbody>';
+    const started = sub.notions.filter((n) => { const s = NS(n.code); return s.stars || s.tests || s.series || s.lesson; });
+    const rest = sub.notions.filter((n) => !started.includes(n));
+    return `${started.length ? head + started.map(row).join('') + '</tbody></table>' : '<p class="small">Aucune notion commencée pour l’instant.</p>'}${rest.length ? `<details><summary>${rest.length} notion${rest.length > 1 ? 's' : ''} pas encore commencée${rest.length > 1 ? 's' : ''}</summary>${head}${rest.map(row).join('')}</tbody></table></details>` : ''}`;
+  }
+  // le tableau de bord : étoiles gagnées sur étoiles possibles, à réviser, ce qui bloque, matière par matière
+  function bilanHTML() {
+    const L = SCHOOL().map((sub) => ({ sub, ...compte(sub), due: sub.notions.filter((n) => stateOf(n) === 'review').length, ko: sub.notions.filter(bloque) }));
+    const T = L.reduce((t, x) => ({ s: t.s + x.s, m: t.m + x.m, due: t.due + x.due, ko: t.ko.concat(x.ko.map((n) => [x.sub, n])) }), { s: 0, m: 0, due: 0, ko: [] });
+    const err = (c) => Object.values(P().errors).filter((e) => e.code === c).sort((a, b) => b.n - a.n)[0];
+    return `<section class="btiles"><div><b>${T.s}<small> / ${T.m}</small></b><span>étoiles</span></div><div class="${T.due ? 'or' : ''}"><b>${T.due}</b><span>${T.due > 1 ? 'notions' : 'notion'} à réviser</span></div><div class="${T.ko.length ? 'ko' : ''}"><b>${T.ko.length}</b><span>${T.ko.length > 1 ? 'notions qui bloquent' : 'notion qui bloque'}</span></div></section>
+      <section class="panel bilan"><h2>Étoiles par matière</h2><div class="bl bh" aria-hidden="true"><span>Matière</span><span></span><span>Étoiles</span><span>À réviser</span><span>Bloque</span></div>
+      ${L.map((x) => `<details><summary class="bl"><b>${esc(x.sub.name)}</b><i class="bb"><u style="width:${x.m ? (x.s / x.m) * 100 : 0}%"></u></i><span class="bn"><b>${x.s}</b> / ${x.m}</span><span>${x.due ? `<em class="or" aria-label="${x.due} à réviser">${x.due}</em>` : '–'}</span><span>${x.ko.length ? `<em class="ko" aria-label="${x.ko.length} qui bloque">${x.ko.length}</em>` : '–'}</span></summary>${x.bonus ? `<p class="small">En plus : ${plur(x.bonus, 'étoile')} au-dessus de sa classe.</p>` : ''}${notionsHTML(x.sub)}</details>`).join('')}
+      <p class="small">Touchez une matière pour voir ses notions. Le total compte 3 étoiles par notion, jusqu’à la classe de ${esc(P().name)} (${A.LEVELS[clsIdx()]}).</p></section>
+      ${T.ko.length ? `<section class="panel"><h2>Ce qui bloque</h2><ul class="errs">${T.ko.slice(0, 8).map(([sub, n]) => { const e = err(n.code), s = NS(n.code), k = s.tests - s.passes; return `<li><b>${esc(n.short)}</b> (${esc(sub.name)}) : ${plur(k, 'test')} raté${k > 1 ? 's' : ''}${e ? `. Erreur fréquente : ${esc(e.msg)}` : ''}</li>`; }).join('')}</ul></section>` : ''}`;
+  }
   const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
   function scrParent() {
     const p = P();
     const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
     const maxD = Math.max(60, ...days.map((d) => p.days[d] || 0));
     const errs = Object.values(p.errors).sort((a, b) => b.n - a.n).slice(0, 6);
-    const hard = ALLN().filter((n) => {
-      const s = NS(n.code);
-      return s.stars === 0 && s.firstFail && daysBetween(s.firstFail, today()) >= 7;
-    });
     const odd = ALLN().filter((n) => {
       const st = p.stats[n.code];
       return st && st.ok + st.ko >= 15 && st.ko / (st.ok + st.ko) > 0.5;
     });
     app.innerHTML = `${topbar('Espace parents')}<main class="parent">
+      ${bilanHTML()}
       <section class="panel"><h2>Temps passé (7 derniers jours)</h2><div class="days">${days.map((d) => `<div class="dcol"><i style="height:${((p.days[d] || 0) / maxD) * 100}%"></i><span>${fmtMin(p.days[d] || 0)}</span><small>${A.parseDay(d).toLocaleDateString('fr-FR', { weekday: 'short' })}</small></div>`).join('')}</div></section>
-      ${ACTIVE()
-        .map(
-          (sub) => {
-            const row = (n) => {
-              const s = NS(n.code);
-              return `<tr><td>${esc(n.short)}</td><td>${s.stars}</td><td>${s.passes} / ${s.tests - s.passes}</td><td>${TIER[s.tier]}</td><td>${s.next && s.stars ? A.frDate(s.next) : '—'}</td></tr>`;
-            };
-            const head = '<table class="stack"><thead><tr><th>Notion</th><th>Étoiles</th><th>Tests réussis / ratés</th><th>Palier</th><th>Révision</th></tr></thead><tbody>';
-            const started = sub.notions.filter((n) => { const s = NS(n.code); return s.stars || s.tests || s.series || s.lesson; });
-            const rest = sub.notions.filter((n) => !started.includes(n));
-            return `<section class="panel"><h2>Notions : ${esc(sub.name)}</h2>${started.length ? head + started.map(row).join('') + '</tbody></table>' : '<p class="small">Aucune notion commencée pour l’instant.</p>'}${rest.length ? `<details><summary>${rest.length} notion${rest.length > 1 ? 's' : ''} pas encore commencée${rest.length > 1 ? 's' : ''}</summary>${head}${rest.map(row).join('')}</tbody></table></details>` : ''}</section>`;
-          }
-        )
-        .join('')}
+      <details class="panel bspe"><summary>Spécialités : cuisine, mécanique, bricolage, finance</summary>${SPECS().map((sub) => `<h3>${esc(sub.name)}</h3>${notionsHTML(sub)}`).join('')}</details>
       <section class="grid2">
         <div class="panel"><h2>Erreurs les plus fréquentes</h2>${errs.length ? `<ul class="errs">${errs.map((e) => `<li><b>${e.n} ×</b> ${esc(A.notion(e.code).short)} : ${esc(e.msg)}</li>`).join('')}</ul>` : '<p class="small">Aucune erreur typique repérée pour l’instant.</p>'}</div>
-        <div class="panel"><h2>À surveiller</h2>${hard.length ? `<p>En difficulté depuis plus d’une semaine : <b>${hard.map((n) => esc(n.short)).join(', ')}</b></p>` : '<p class="small">Aucune notion en difficulté depuis plus d’une semaine.</p>'}${odd.length ? `<p>Taux d’erreur anormal (plus de 50 %) : <b>${odd.map((n) => esc(n.short)).join(', ')}</b>. À signaler pour corriger les questions.</p>` : ''}</div>
+        <div class="panel"><h2>À surveiller</h2>${odd.length ? `<p>Taux d’erreur anormal (plus de 50 %) : <b>${odd.map((n) => esc(n.short)).join(', ')}</b>. À signaler pour corriger les questions.</p>` : '<p class="small">Rien d’anormal pour l’instant.</p>'}</div>
       </section>
       <section class="panel"><h2>Réglages de ${esc(p.name)}</h2><div class="form">
         <label>Prénom<input id="s-name" value="${esc(p.name)}" maxlength="16"></label>

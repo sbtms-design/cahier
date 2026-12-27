@@ -473,3 +473,13 @@ body.ilon{overflow:hidden}
 .lcam{aspect-ratio:1;object-fit:cover;background:#111}
 .lcode{font:800 34px/1.1 'Baloo 2',Nunito,sans-serif;letter-spacing:.08em;margin:.2em 0;font-variant-numeric:tabular-nums}
 @media (max-width:640px){.lienqr{grid-template-columns:1fr}.lienqr .qr{max-width:320px;margin:0 auto;width:100%}}
+
+/* Tableau de bord des parents : étoiles par matière */
+.btiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}.btiles div{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px 16px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-weight:800;line-height:1.2}.btiles b{font:800 44px/1 'Baloo 2',sans-serif;white-space:nowrap}.btiles small{font-size:.55em;opacity:.7}.btiles .or{border-color:#e2703a}.btiles .ko{border-color:var(--ko)}
+.bl{display:grid;grid-template-columns:150px minmax(60px,1fr) 92px 84px 70px;gap:12px;align-items:center;min-height:48px;padding:4px 0}.bl>span{text-align:center;white-space:nowrap}.bh{min-height:0;font-size:15px;font-weight:700;opacity:.75}.bh>span:first-child{text-align:left}
+.bilan>details{border-top:1px solid var(--line)}.bilan summary.bl{cursor:pointer;list-style:none}.bilan summary.bl::-webkit-details-marker{display:none}.bilan details[open]>summary.bl{background:var(--soft);border-radius:10px;padding:4px 8px;margin:0 -8px}
+.bb{height:14px;border-radius:4px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}.bilan details[open]>summary .bb{background:var(--card)}.bb u{display:block;height:100%;background:var(--teal)}
+.bl em{display:inline-block;min-width:40px;font-style:normal;font-weight:900;border-radius:9px;border:2px solid;line-height:1.5}.bl em.or{border-color:#e2703a}.bl em.ko{border-color:var(--ko)}
+.bspe{margin-top:14px}.bspe>summary{font-weight:800;min-height:36px}
+.coupe{color:#c98a52;flex:none}.coupe.c2{color:#8d9fad}.coupe.c3{color:#e2a400}.coupe.c4{color:#2f9fc0}
+@media(max-width:640px){.btiles{gap:8px}.btiles div{padding:10px;font-size:14px;display:block}.btiles b{font-size:30px;display:block}.bl{grid-template-columns:minmax(0,1fr) 72px 56px 46px;gap:2px 6px;padding:8px 0}.bh{font-size:13px;padding:0}.bh>span:nth-child(2){display:none}.bl .bb{order:9;grid-column:1/-1;height:10px}.bl em{min-width:32px}}
