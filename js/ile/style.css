@@ -78,7 +78,7 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 .choix h2{padding:0 34px}.choix .x{width:40px;height:40px}@media(max-width:640px){.choix h2{font-size:25px}.choix h2+.bar{font-size:16px}}
 
 /* l'atelier de Lila */
-.atelier .hud,.atelier .banner{opacity:0;visibility:hidden}.atel{position:absolute;inset:0}.cine .atel,.panel .atel{visibility:hidden}.atel button{pointer-events:auto}
+.atelier .hud,.atelier .banner{opacity:0;visibility:hidden}.atel{position:absolute;inset:0}.cine .atel,.panel .atel{visibility:hidden}.atel button,.atel svg [data-po],.atel svg [data-me],.atel svg [data-ph]{pointer-events:auto}
 .gd2{text-wrap:balance;position:absolute;left:50%;top:12px;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 340px));background:var(--creme);border-radius:18px;padding:12px 18px 9px;font:700 19px/1.25 var(--t);text-align:center;box-shadow:0 0 0 3px #17323f}
 .bo2{position:absolute;left:max(12px,env(safe-area-inset-left));top:12px}.fini2{position:absolute;right:max(12px,env(safe-area-inset-right));top:12px;box-shadow:0 0 0 3px #17323f,0 4px 0 #17323f55}
 .abar{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 20px)}

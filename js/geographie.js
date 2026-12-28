@@ -60,7 +60,7 @@
 .g-reg{fill:#f3e7c3;stroke:#fff;stroke-width:2.2}
 .g-out{fill:none;stroke:#8f7d55;stroke-width:1.6}
 .g-ocean{fill:transparent}
-.gmap.tap .g-ocean{fill:#b9dcee;stroke:#fff;stroke-width:1.2}
+.gmap.tap .g-ocean[data-c]{fill:#b9dcee;stroke:#fff;stroke-width:1.2}
 .g-zone{fill:transparent}.g-zone.t{fill:#b3d7ec;stroke:#fff;stroke-width:2;stroke-dasharray:6 5}
 .g-mnt{fill:#b07a4f;fill-opacity:.55;stroke:#8a5a35;stroke-width:1.5}
 .g-riv{fill:none;stroke:#2a6fd6;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
