@@ -373,3 +373,8 @@ svg{display:block;width:1.4em;height:1.4em;flex:none}
 @media(max-height:460px){.pari .vgu{padding:8px 14px 9px;gap:3px;width:min(720px,calc(100vw - 20px))}.vgu h3{font-size:20px}.vgu p{font-size:16px;line-height:1.28}.vgu button,.vgu .or{min-height:44px;font-size:16px}.vmn .gr{min-height:62px}.mch img{display:none}.mch button{min-height:48px}}
 @media(max-width:640px) and (orientation:portrait){.grimpe .track{display:none}.ah{top:max(12px,env(safe-area-inset-top));left:auto;right:12px;transform:none}}
 @media(max-height:460px){.grimpe .track{display:none}}
+
+/* les visites au choix */
+.regs.libre em{font:800 14px/1.15 var(--t);background:var(--or);border-radius:9px;padding:4px 9px 2px;margin-top:3px}
+@media(max-width:640px){.regs.libre{grid-template-columns:1fr}.regs.libre button{grid-template-columns:112px 1fr;justify-items:start;text-align:left;gap:2px 12px}.regs.libre svg{grid-row:1/4;margin:0}}
+@media(max-height:460px){.regs.libre svg{max-height:84px}}
