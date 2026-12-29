@@ -135,16 +135,17 @@
   const stateOf = (n) => {
     const s = NS(n.code);
     // une notion déjà commencée n'est jamais reverrouillée, même si un nouveau prérequis apparaît
-    if (!prereqOK(n) && !(s.stars || s.lesson || s.tests || s.series)) return 'locked';
+    if (!prereqOK(n) && !(s.stars || s.lesson || s.tests || s.series)) return ilOn() && IL.chant && !isSpec(n.code) ? 'new' : 'locked';
     if (s.stars >= 1 && s.next && s.next <= today()) return 'review';
     if (s.stars >= 1) return 'mastered';
     if (s.lesson || s.tests || s.series) return 'progress';
     return 'new';
   };
   const REVIEW_DAYS = [2, 7, 21, 60];
+  let MUET = false; // vrai pendant une réponse qui ne rapporte plus rien (dix bonnes réponses déjà données, depuis le hangar du toboggan)
   const addCoins = (n, why) => {
     const p = P();
-    if (!n) return 0;
+    if (!n || (MUET && n > 0)) return 0;
     p.coins += n;
     p.ledger.push({ d: today(), n, why });
     if (p.ledger.length > 500) p.ledger.splice(0, p.ledger.length - 500);
@@ -212,6 +213,7 @@
   // ajoute des pièces multipliées ; renvoie le total gagné et la ligne « 10 pièces ×2 = 20 »
   const boosted = (base, why) => {
     const m = multOf();
+    if (MUET) return { n: 0, line: '' };
     const n = Math.round(base * m);
     addCoins(n, why);
     return { n, line: m > 1 ? multLine(base, m, n) : '' };
@@ -545,7 +547,7 @@
                 st = stateOf(n);
               const miss = missingPrereq(n).map((c) => A.notion(c).short);
               const ring = st === 'progress' ? `<span class="ring" style="--p:${Math.min(100, (s.tier - 1) * 33 + (s.lesson ? 20 : 0))}%"></span>` : '';
-              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.lv || n.level}${icoCoupe(n)}</span><b>${esc(n.short)}</b>${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
+              return `<button class="cell ${st}" data-act="notion" data-arg="${n.code}"><span class="tag">${st === 'review' ? 'À réviser · ' : st === 'new' ? 'Nouveau · ' : st === 'locked' ? 'Verrouillée · ' : ''}${n.lv || n.level}${icoCoupe(n)}</span><b>${esc(n.short)}</b>${tobPlein(n.code) ? '<small>10 sur 10 : ne rapporte plus de pièces</small>' : ''}${ring}${st === 'mastered' || st === 'review' ? stars(s.stars) : ''}${st === 'locked' ? `<small>Avant : ${esc(miss.join(', '))}</small>` : ''}</button>`;
             })
             .join('')}${up.map((u) => `<div class="cell soon"><span class="tag">Bientôt</span><b>${esc(u)}</b></div>`).join('')}</div></section>`;
         })
@@ -559,7 +561,9 @@
       s = NS(code),
       st = stateOf(n),
       p = P();
-    const locked = st === 'locked';
+    const locked = st === 'locked',
+      plein = tobPlein(code),
+      libre = ilOn() && IL.chant;
     const scores = s.scores.slice(-8);
     const chart = scores.length
       ? `<svg viewBox="0 0 ${scores.length * 34 + 8} 70" class="mini" role="img" aria-label="Scores des derniers tests">${scores.map((v, i) => `<rect x="${6 + i * 34}" y="${66 - v * 0.6}" width="24" height="${v * 0.6}" rx="4" fill="${v >= 70 ? 'var(--teal)' : 'var(--line2)'}"/><text x="${18 + i * 34}" y="${62 - v * 0.6}" font-size="11" text-anchor="middle" fill="currentColor">${v}</text>`).join('')}</svg>`
@@ -571,16 +575,17 @@
     const nTest = sizeOf(code, 'test', [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]).length,
       nTrain = sizeOf(code, 'train', 5),
       nRev = sizeOf(code, 'review', 5);
-    app.innerHTML = `${topbar(n.short, 'map')}<main class="notion">
+    app.innerHTML = `${plein ? topbar(n.short, 'map').replace(ilBar(), () => ilBar(true)) : topbar(n.short, 'map')}<main class="notion">
       <section class="nhead" style="--dc:var(${dom.color})">
         <div><span class="tag">${n.lv || n.level} · ${sub.name} · ${dom.name}</span><h1 class="big">${esc(n.title)}</h1>
         <p>${stars(s.stars)} <span class="tier">Palier : ${TIER[s.tier]}</span>${s.next && s.stars ? ` · révision le ${A.frDate(s.next)}` : ''}</p>${sub.spec ? '' : deSaClasse(n) ? `<p class="cpc">${icoCoupe(n)} Compte pour tes coupes</p>` : `<p class="small">Exercice de ${n.level} : tu gagnes des étoiles et des pièces.</p>`}</div>
         <div class="evo"><b>Mes tests</b>${chart}</div>
       </section>
       ${locked ? `<div class="note">Cette notion s’ouvrira quand tu auras réussi : <b>${missingPrereq(n).map((c) => esc(A.notion(c).title)).join(', ')}</b>.</div>` : ''}
+      ${ilOn() && IL.game.chantierInfo && comptePour(code) && IL.game.chantierInfo(code) ? `<div class="note"><b>${esc(plein ? `${TOB_FINI} Tu peux continuer pour t’entraîner, ou en choisir une autre.` : IL.game.chantierInfo(code))}</b></div>` : ''}
       <div class="trio">
-        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : ilOn() ? `2 à 3 minutes, +${ilLec()} pièces` : '2 à 3 minutes, +5 pièces'}</span></button>
-        <button class="act a2" data-act="train" data-arg="${code}" ${locked || !s.lesson ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
+        <button class="act a1" data-act="lesson" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Leçon</b><span>${s.lesson ? 'Revoir la leçon' : plein ? '2 à 3 minutes' : ilOn() ? `2 à 3 minutes, +${ilLec()} pièces` : '2 à 3 minutes, +5 pièces'}</span></button>
+        <button class="act a2" data-act="train" data-arg="${code}" ${locked || (!s.lesson && !libre) ? 'disabled' : ''}><b>Entraînement</b><span>${s.lesson || libre ? `Séries de ${nTrain} questions` : 'Regarde d’abord la leçon'}</span></button>
         <button class="act a3" data-act="test" data-arg="${code}" ${locked ? 'disabled' : ''}><b>Test</b><span>${nTest} questions, gagne des étoiles</span></button>
       </div>
       ${advice}
@@ -660,7 +665,7 @@
     }
     const s = NS(L.code);
     let msg = 'Leçon terminée !';
-    if (!s.lesson) {
+    if (!s.lesson && !tobPlein(L.code)) {
       const b = boosted(5, 'leçon ' + L.code);
       msg = `Leçon terminée : +${b.n} pièces` + (b.line ? ` (${b.line})` : '');
       if (ilOn()) msg = `Leçon terminée : +${ilPay(ilLec(), 'Leçon')} pièces pour ta maison`;
@@ -1065,7 +1070,7 @@
 
   /* ===================== Séances : entraînement, test, révision, séance du jour ===================== */
   let Q = null; // séance en cours
-  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], qs: [], coins: 0, boostBase: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), ...extra });
+  const newSession = (mode, code, extra = {}) => ({ mode, code, i: 0, res: [], qs: [], coins: 0, boostBase: 0, wrongRun: 0, expertRun: 0, correctRun: 0, t0: Date.now(), plein: tobPlein(code), ...extra });
   ACT.train = (code) => {
     Q = newSession('train', code, { total: sizeOf(code, 'train', 5) });
     go(scrQuiz);
@@ -1153,6 +1158,7 @@
     app.innerHTML = `${topbar(MODE_LABEL[Q.mode], 'quizQuit')}<main class="quiz">
       <div class="qprog">${isTest && Q.i > 0 ? '<button class="qprev" data-act="quizPrev" aria-label="Revenir à la question précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Question précédente</span></button>' : ''}<div class="bar"><i style="width:${(Q.i / Q.total) * 100}%"></i></div><span>${left > 1 ? `Encore ${left} questions` : 'Dernière question'}</span></div>
       <p class="qmeta"><span class="lvl" title="Niveau du programme">${n.lv || n.level}</span>${icoCoupe(n)} ${esc(n.short)}${isTest ? '' : ` · ${TIER[Q.mode === 'seance' && Q.i < Q.reviewN ? 2 : NS(n.code).tier]}`}${Q.mode === 'seance' && Q.i < Q.reviewN ? ' · révision' : ''}</p>
+      ${tobPlein(n.code) ? `<div class="note"><b>${TOB_FINI}</b></div>` : ''}
       <div id="qz"></div>
     </main>`;
     // en test, on peut revenir en arrière : la question déjà tirée est reprise telle quelle
@@ -1181,6 +1187,7 @@
     const p = P();
     tick();
     const isTest = Q.mode === 'test';
+    MUET = !isTest && tobPlein(q.code);
     if (isTest) {
       // en test, la réponse peut encore être corrigée : on la remplace, et on ne compte qu'à la fin
       Q.res[Q.i] = { q, ...r };
@@ -1202,6 +1209,7 @@
       Q.coins += got;
       if (boostable) Q.boostBase += got;
       if (r.ok) ilPay(r.firstOk ? ilG() : Math.ceil(ilG() / 2), 'Bonnes réponses', 1);
+      MUET = false;
       if (!reviewing) {
         const s = NS(q.code);
         if (r.firstOk) {
@@ -1332,6 +1340,7 @@
     const out = { mode: Q.mode, code: Q.code, lines: [], coins: Q.coins, badges: [], msg: '', title: '', res };
     const n = A.notion(Q.code);
     const s = NS(Q.code);
+    MUET = Q.plein;
     if (Q.mode === 'test') {
       const nOk = res.filter((r) => r.ok).length;
       if (nOk) ilPay(nOk * ilG(), 'Bonnes réponses', nOk);
@@ -1351,7 +1360,8 @@
         const wasBest = s.best;
         let c = 0;
         const parts = [];
-        if (s.coinDay !== today()) {
+        if (MUET) parts.push(TOB_FINI);
+        else if (s.coinDay !== today()) {
           c += 20;
           parts.push('Test réussi : 20');
           if (st >= 2 && before < 2) {
@@ -1477,6 +1487,9 @@
       out.ile = IL.got;
       IL.got = [];
     }
+    // le toboggan géant de l'île : seules les bonnes réponses comptent (à l'entraînement, du premier coup)
+    if (ilOn() && IL.game.chantier) out.chantier = IL.game.chantier(res.filter((r) => (Q.mode === 'test' ? r.ok : r.firstOk)).map((r) => (r.q && r.q.code) || Q.code).filter(comptePour)) || '';
+    MUET = false;
     out.badges = checkBadges();
     save();
     R0 = out;
@@ -1519,6 +1532,7 @@
     else if (r.next === 'lesson') btns = `<button class="btn" data-act="lesson" data-arg="${r.code}">Revoir la leçon</button>`;
     else if (r.next && r.next.startsWith('review:')) btns = `<button class="btn" data-act="train" data-arg="${r.next.slice(7)}">Réviser « ${esc(A.notion(r.next.slice(7)).short)} »</button><button class="btn ghost" data-act="train" data-arg="${r.code}">S’entraîner ici</button>`;
     else if (r.next === 'train' || r.mode === 'train') btns = `<button class="btn" data-act="train" data-arg="${r.code}">Encore 5 questions</button>${r.offerTest || (r.mode === 'train' && NS(r.code).series >= 2 && NS(r.code).stars === 0) ? `<button class="btn" data-act="test" data-arg="${r.code}">Passer le test</button>` : ''}`;
+    if (tobPlein(r.code)) btns = `<button class="btn" data-act="map">Choisir un autre exercice</button>${btns}`;
     const targets = (r.targets || []).filter((t) => stateOf(A.notion(t.c)) !== 'locked').slice(0, 3);
     const tgt = targets.length
       ? `<section class="panel tgt"><h2>Pour progresser en dictée</h2><p>Tes erreurs montrent ce qu’il faut travailler :</p><div class="rbtns">${targets.map((t) => `<button class="btn" data-act="${NS(t.c).lesson ? 'train' : 'lesson'}" data-arg="${t.c}">${esc(A.notion(t.c).short)} <small>(${t.k} erreur${t.k > 1 ? 's' : ''})</small></button>`).join('')}</div></section>`
@@ -1531,6 +1545,7 @@
         <h1 class="big">${esc(r.title)}</h1>
         ${isTest ? `<p class="score">${r.score} %</p>${r.pass ? stars(r.stars) : ''}` : r.total ? `<p class="score">${r.okN} / ${r.total}</p><p>bonnes réponses du premier coup</p>` : ''}
         ${r.msg ? `<p>${esc(r.msg)}</p>` : ''}
+        ${r.chantier ? `<p class="note"><b>${esc(r.chantier)}</b></p>` : ''}
         ${r.ile ? `<p class="earn">${coinIcon} <span><b>+${ileN}</b> pièces pour ta maison</span></p>${r.ile.length ? `<ul class="lines">${r.ile.map(([w, n]) => `<li>${w} : +${n}</li>`).join('')}</ul>` : ''}${r.coins ? `<p class="small">Et +${r.coins} pièces dans ton appli.</p>` : ''}` : `<p class="earn">${coinIcon} <b>+${r.coins}</b> pièces</p>`}
         ${r.lines.length && !r.ile ? `<ul class="lines">${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
         ${r.badges.map((b) => `<div class="newbadge"><span class="bdg">${badgeSVG(b.id, true)}</span><div><b>Nouveau badge : ${esc(b.name)}</b><p>${esc(b.desc)}${b.gift ? ` · cadeau pour ta chambre : ${esc(A.item(b.gift).name)}` : ''}</p></div></div>`).join('')}
@@ -2237,7 +2252,7 @@
   const ilG = () => (ilOn() ? IL.game.gain() : 0);
   const ilLec = () => Math.ceil(ilG() / 2); // une leçon lue rapporte peu : ce sont les réponses qui comptent
   function ilPay(n, why, right = 0) {
-    if (!ilOn() || !n) return 0;
+    if (!ilOn() || !n || MUET) return 0;
     IL.game.earn(n, right);
     const l = IL.got.find((x) => x[0] === why);
     if (l) l[1] += n;
@@ -2251,7 +2266,15 @@
     s.ileS = Math.max(s.stars, s.ileS || 0);
     if (n > 0) ilPay(5 * ilG() * n, n > 1 ? `${n} nouvelles étoiles` : 'Nouvelle étoile');
   }
-  const ilBar = () => `<div class="ilbar">${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span></div>`;
+  // pour le toboggan, toutes les notions comptent, du CE2 au CM2 (pas les spécialités)
+  const comptePour = (code) => !!A.notion(code) && !isSpec(code);
+  // les bonnes réponses déjà données, notion par notion, dans toute l'appli et depuis le début
+  const ilReponses = () => { const r = {}; for (const [c, v] of Object.entries(P().stats || {})) if (v.ok > 0 && comptePour(c)) r[c] = v.ok; return r; };
+  // venu du hangar, tout est ouvert ; un exercice qui a déjà ses dix bonnes réponses continue, mais ne rapporte plus de pièces
+  const tobPlein = (code) => !!(ilOn() && IL.chant && IL.game.chantierPlein && comptePour(code) && IL.game.chantierPlein(code));
+  const TOB_FINI = 'Tu as déjà 10 bonnes réponses ici : cette notion ne rapporte plus de pièces.';
+  const ilTob = () => (IL.game.chantierInfo && IL.game.chantierInfo() ? `<span>Toboggan : <b>${IL.game.chantierInfo()}</b></span>` : '');
+  const ilBar = (fini) => `<div class="ilbar">${fini ? '<span>Cette notion ne rapporte plus de pièces</span>' : `${coinIcon}<span><b>+${ilG()}</b> par bonne réponse</span><span><b>+${5 * ilG()}</b> nouvelle étoile</span>`}${ilTob()}</div>`;
   const ilClose = () => {
     if (IL.voisin) IL.voisin.ferme();
     IL.el.remove();
@@ -2342,11 +2365,19 @@
       },
       school: (id, code, mode) => {
         IL.school = true;
+        IL.chant = mode === 'chantier';
         IL.got = [];
         IL.el.classList.add('off');
         document.body.classList.remove('ilon');
         if (code && ['review', 'test', 'lesson'].includes(mode)) ACT[mode](code);
+        else if (code && mode === 'chantier') go(scrNotion, code);
         else go(scrMap, id);
+      },
+      reponses: ilReponses,
+      // le chantier du toboggan : le nom d'une notion et sa matière
+      notion: (code) => {
+        const n = A.notion(code);
+        return n && { t: n.title, m: `${subjOf(code).name} · ${n.lv || n.level}`, s: subjOf(code).id };
       },
     };
     const voisin = LN ? LN.ouvre(p, save) : null;
