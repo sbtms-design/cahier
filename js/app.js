@@ -2722,6 +2722,20 @@
       <p class="small">Touchez une matière pour voir ses notions. ${PAR_COUPE} étoiles de ${C.cls} donnent une coupe et une récompense sur l’île : ${C.n >= C.max ? 'toutes les coupes sont gagnées.' : `${plur(C.e, 'étoile')} en tout, encore ${re} pour la prochaine coupe (${objetPour(C.n + 1) ? 'un objet à choisir' : OR_COUPE + ' pièces'}).`}${T.plus ? ` ${plur(T.plus, 'étoile')} d’une autre classe rapporte${T.plus > 1 ? 'nt' : ''} des pièces, mais ne compte${T.plus > 1 ? 'nt' : ''} pas pour les coupes.` : ''}</p></section>
       ${T.ko.length ? `<section class="panel"><h2>Ce qui bloque</h2><ul class="errs">${T.ko.slice(0, 8).map(([sub, n]) => { const e = err(n.code), s = NS(n.code), k = s.tests - s.passes; return `<li><b>${esc(n.short)}</b> (${esc(sub.name)}) : ${plur(k, 'test')} raté${k > 1 ? 's' : ''}${e ? `. Erreur fréquente : ${esc(e.msg)}` : ''}</li>`; }).join('')}</ul></section>` : ''}`;
   }
+  // les bonnes réponses de tous les joueurs de cette tablette, depuis le début (du premier coup) ; à droite, ce qui compte pour le toboggan de l'île
+  function bonnesHTML() {
+    const l = Object.values(S.profiles).map((q) => {
+      let ok = 0, n = 0, tob = 0;
+      for (const [c, v] of Object.entries(q.stats || {})) {
+        ok += v.ok || 0;
+        n += (v.ok || 0) + (v.ko || 0);
+        if (A.notion(c) && !isSpec(c)) tob += Math.min(10, v.ok || 0);
+      }
+      return { q, ok, n, tob };
+    });
+    const f = (n) => n.toLocaleString('fr-FR');
+    return `<section class="panel" id="bonnes"><h2>Bonnes réponses</h2><table class="stack"><thead><tr><th>Joueur</th><th>Bonnes réponses</th><th>Questions faites</th><th>Pour le toboggan</th></tr></thead><tbody>${l.map((x) => `<tr><td>${esc(x.q.name)}</td><td><b>${f(x.ok)}</b></td><td>${f(x.n)}</td><td>${f(Math.min(400, x.tob))} / 400</td></tr>`).join('')}</tbody></table><p class="small">Réponses justes du premier coup, dans toute l’appli et depuis le début. Pour le toboggan de l’île, chaque notion compte 10 fois au plus.</p></section>`;
+  }
   const fmtMin = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
   function scrParent() {
     const p = P();
@@ -2733,6 +2747,7 @@
       return st && st.ok + st.ko >= 15 && st.ko / (st.ok + st.ko) > 0.5;
     });
     app.innerHTML = `${topbar('Espace parents')}<main class="parent">
+      ${bonnesHTML()}
       ${bilanHTML()}
       <section class="panel"><h2>Temps passé (7 derniers jours)</h2><div class="days">${days.map((d) => `<div class="dcol"><i style="height:${((p.days[d] || 0) / maxD) * 100}%"></i><span>${fmtMin(p.days[d] || 0)}</span><small>${A.parseDay(d).toLocaleDateString('fr-FR', { weekday: 'short' })}</small></div>`).join('')}</div></section>
       <details class="panel bspe"><summary>Spécialités : cuisine, mécanique, bricolage, finance</summary>${SPECS().map((sub) => `<h3>${esc(sub.name)}</h3>${notionsHTML(sub)}`).join('')}</details>
