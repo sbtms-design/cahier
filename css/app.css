@@ -419,6 +419,8 @@ textarea.tin{resize:vertical;min-height:110px;line-height:1.5}
 .games .g3d .gimg{aspect-ratio:560/360;max-height:300px;width:100%}
 .games .gile{grid-column:1/-1}
 .games .gile .gimg{background-image:url(ile.jpg);background-position:50% 40%;height:170px;width:100%}
+.games .gclair .gimg{background-image:url(clairiere.jpg);background-position:50% 45%}
+.ilehost.clair{background:#5a4378}
 .ilehost{position:fixed;inset:0;z-index:60;background:#8fd0f5;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .ilehost iframe{position:relative;display:block;width:100%;height:100%;border:0}
 .games .gzoo .gimg,.games .gpx{height:150px}

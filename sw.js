@@ -1,7 +1,8 @@
-const CACHE = 'appli-ile-83';
+const CACHE = 'appli-ile-84';
 const FILES = [
  "./",
  "css/app.css",
+ "css/clairiere.jpg",
  "css/ile.jpg",
  "css/jeux.css",
  "favicon.png",
@@ -20,6 +21,11 @@ const FILES = [
  "js/app.js",
  "js/arts.js",
  "js/avatar.js",
+ "js/clairiere/grandstander.woff2",
+ "js/clairiere/index.html",
+ "js/clairiere/jeu.out.js",
+ "js/clairiere/nunito.woff2",
+ "js/clairiere/style.css",
  "js/complements.js",
  "js/core.js",
  "js/culture.js",

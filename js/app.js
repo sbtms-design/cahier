@@ -510,6 +510,7 @@
         <div class="games">
           <button class="game g3d" data-act="h3d"><span class="gimg"${(() => { const u = h3Thumb(); return u ? ` style="background-image:url(${u})"` : ''; })()}></span><b>Ma maison 3D</b></button>
           <button class="game gile" data-act="ile"><span class="gimg"></span><b>L’Île du Phare</b></button>
+          <button class="game gile gclair" data-act="clairiere"><span class="gimg"></span><b>La clairière</b></button>
           <button class="game heroHouse" data-act="hotel"><span class="gpx"><div id="hallmini"></div></span><b>L’hôtel</b></button>
           <button class="game gzoo" data-act="zoo"><span class="gimg"></span><b>Le zoo</b></button>
         </div>
@@ -1284,7 +1285,12 @@
   };
   addEventListener('popstate', () => {
     garde = false;
-    if (quizOn()) {
+    if (g.ClairHost) {
+      const j = $('#clairhost iframe').contentWindow.jeu;
+      armeRetour();
+      if (j) j.retour();
+      else g.ClairHost.quitte();
+    } else if (quizOn()) {
       armeRetour();
       if ($('#quitq')) quizFerme();
       else ACT.quizQuit();
@@ -2245,6 +2251,26 @@
   /* ===================== L'Île du Phare : le jeu vit dans un cadre (js/ile/), sa sauvegarde dans le profil du joueur ===================== */
   // Le cadre vit à côté de l'appli : on peut le mettre en pause pour faire une leçon, puis le retrouver tel quel.
   ACT.ile = () => go(scrIle);
+  // La clairière : un jeu à part, posé par-dessus l'accueil ; il garde seulement ses réglages
+  ACT.clairiere = () => {
+    if ($('#clairhost')) return;
+    const el = document.createElement('div');
+    el.className = 'ilehost clair';
+    el.id = 'clairhost';
+    el.innerHTML = '<div class="zload0">La clairière arrive…</div><iframe src="js/clairiere/index.html" title="La clairière" allow="autoplay; fullscreen"></iframe>';
+    g.ClairHost = {
+      quitte: () => {
+        g.ClairHost = null;
+        el.remove();
+        document.body.classList.remove('ilon');
+      },
+    };
+    armeRetour();
+    document.body.appendChild(el);
+    document.body.classList.add('ilon');
+    const f = el.querySelector('iframe');
+    f.onload = () => f.contentWindow && f.contentWindow.focus();
+  };
   let IL = null, // { el, game, school, got }
     ilWas = 0;
   const ilOn = () => !!(IL && IL.school);
